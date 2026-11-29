@@ -125,6 +125,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "lbl_office_quality": "Kualitas Gambar Internal Office (%):",
         "msg_no_files": "Antrean masih kosong. Tambahkan file atau folder terlebih dahulu.",
         "msg_added_files": "Berhasil menambahkan {count} file ke antrean.",
+        "empty_queue_title": "Belum Ada File di Antrean",
+        "empty_queue_hint": "Tarik & lepas file/folder ke area di atas, atau klik tombol 'Tambah File' / 'Tambah Folder' untuk mulai memeras ukuran file.",
     },
     "ms": {
         "app_tagline": "Perah Saiz Fail, Kekalkan Kualiti — 100% Lokal & Peribadi di PC Anda.",
@@ -220,6 +222,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "lbl_office_quality": "Kualiti Imej Dalaman Office (%):",
         "msg_no_files": "Giliran masih kosong. Sila tambah fail atau folder terlebih dahulu.",
         "msg_added_files": "Berjaya menambah {count} fail ke dalam giliran.",
+        "empty_queue_title": "Tiada Fail Dalam Giliran",
+        "empty_queue_hint": "Seret & lepas fail/folder ke kawasan di atas, atau klik 'Tambah Fail' / 'Tambah Folder' untuk mula memampatkan fail.",
     },
     "en": {
         "app_tagline": "See bloated files? Saw It. Squeeze media & documents locally.",
@@ -315,6 +319,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "lbl_office_quality": "Office Embedded Image Quality (%):",
         "msg_no_files": "Queue is empty. Please add files or folders first.",
         "msg_added_files": "Added {count} files to the queue.",
+        "empty_queue_title": "No Files in Compression Queue",
+        "empty_queue_hint": "Drag & drop files or folders into the zone above, or click 'Add Files' / 'Add Folder' to start squeezing.",
     },
     "es": {
         "app_tagline": "¿Archivos gigantes? ¡Saw It! Comprime multimedia y documentos 100% en local.",
@@ -410,6 +416,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "lbl_office_quality": "Calidad de Imágenes en Office (%):",
         "msg_no_files": "La cola está vacía. Añade archivos o carpetas primero.",
         "msg_added_files": "Se añadieron {count} archivos a la cola.",
+        "empty_queue_title": "No Hay Archivos en la Cola",
+        "empty_queue_hint": "Arrastra y suelta archivos o carpetas arriba, o haz clic en 'Añadir Archivos' / 'Añadir Carpeta' para comenzar.",
     },
     "ru": {
         "app_tagline": "Огромные файлы? Saw It! Сжимайте медиа и документы 100% локально на ПК.",
@@ -505,6 +513,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "lbl_office_quality": "Качество изображений в Office (%):",
         "msg_no_files": "Очередь пуста. Сначала добавьте файлы или папки.",
         "msg_added_files": "Добавлено файлов в очередь: {count}.",
+        "empty_queue_title": "Очередь сжатия пуста",
+        "empty_queue_hint": "Перетащите файлы или папки в область выше или нажмите «Добавить файлы» / «Добавить папку», чтобы начать сжатие.",
     },
     "zh": {
         "app_tagline": "文件体积太大？Saw It！100% 本地私密极速压缩媒体与文档。",
@@ -600,6 +610,8 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "lbl_office_quality": "Office 内部图片质量 (%):",
         "msg_no_files": "队列为空，请先添加文件或文件夹。",
         "msg_added_files": "成功添加 {count} 个文件到队列。",
+        "empty_queue_title": "压缩队列为空",
+        "empty_queue_hint": "将文件或文件夹拖放到上方区域，或点击“添加文件” / “添加文件夹”开始极速压缩。",
     },
 }
 

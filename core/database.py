@@ -6,6 +6,7 @@ Stores:
 - lifetime_stats: total_files_compressed, lifetime_bytes_saved, category breakdown
 - processed_history: tracks file path + mtime + size to skip already compressed files
 """
+import os
 import sqlite3
 import threading
 import time
@@ -18,8 +19,14 @@ from core.config import DB_FILE
 class DatabaseManager:
     """Thread-safe SQLite manager for queue state, resume capability, and lifetime stats."""
 
-    def __init__(self, db_path: Path = DB_FILE) -> None:
-        self.db_path = db_path
+    def __init__(self, db_path: Optional[Path] = None) -> None:
+        env_db = os.environ.get("SAWIT_DB_PATH")
+        if db_path is not None:
+            self.db_path = db_path
+        elif env_db:
+            self.db_path = Path(env_db)
+        else:
+            self.db_path = DB_FILE
         self._lock = threading.Lock()
         self._init_db()
 

@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QSpinBox,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -159,6 +160,9 @@ class SawItMainWindow(QMainWindow):
         self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}")
         self.setWindowIcon(fa_icon("fa6s.seedling", "#10b981"))
         self.resize(1160, 780)
+
+        # Ensure queue starts empty by default on fresh launch
+        self.db.clear_queue()
 
         self._build_ui()
         self._apply_theme()
@@ -437,6 +441,42 @@ class SawItMainWindow(QMainWindow):
 
         q_layout.addLayout(q_toolbar)
 
+        # Stacked Widget: Page 0 = Empty Queue Hint Placeholder, Page 1 = Active Queue Table
+        self.queue_stack = QStackedWidget()
+
+        self.empty_placeholder = QFrame()
+        self.empty_placeholder.setStyleSheet(
+            "QFrame { border: 1px dashed rgba(148, 163, 184, 0.35); border-radius: 10px; "
+            "background-color: rgba(15, 23, 42, 0.25); }"
+        )
+        ep_layout = QVBoxLayout(self.empty_placeholder)
+        ep_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        ep_layout.setSpacing(8)
+
+        self.lbl_empty_icon = QLabel()
+        self.lbl_empty_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_empty_icon.setPixmap(fa_icon("fa6s.layer-group", "#64748b").pixmap(36, 36))
+        self.lbl_empty_icon.setStyleSheet("border: none; background: transparent;")
+        ep_layout.addWidget(self.lbl_empty_icon)
+
+        self.lbl_empty_title = QLabel()
+        self.lbl_empty_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_empty_title.setStyleSheet(
+            f"font-family: '{HEADING_FONT_FAMILY}'; font-size: 16px; font-weight: 700; "
+            "color: #94a3b8; border: none; background: transparent;"
+        )
+        ep_layout.addWidget(self.lbl_empty_title)
+
+        self.lbl_empty_hint = QLabel()
+        self.lbl_empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_empty_hint.setWordWrap(True)
+        self.lbl_empty_hint.setStyleSheet(
+            f"font-family: '{BODY_FONT_FAMILY}'; font-size: 13px; color: #64748b; "
+            "border: none; background: transparent; max-width: 520px;"
+        )
+        ep_layout.addWidget(self.lbl_empty_hint)
+        self.queue_stack.addWidget(self.empty_placeholder)
+
         self.table = QTableWidget(0, 6)
         self.table.setAlternatingRowColors(True)
         self.table.setShowGrid(False)
@@ -448,7 +488,9 @@ class SawItMainWindow(QMainWindow):
         header_view.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for col_idx in range(1, 6):
             header_view.setSectionResizeMode(col_idx, QHeaderView.ResizeMode.ResizeToContents)
-        q_layout.addWidget(self.table)
+        self.queue_stack.addWidget(self.table)
+
+        q_layout.addWidget(self.queue_stack, stretch=1)
 
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 100)
@@ -599,6 +641,9 @@ class SawItMainWindow(QMainWindow):
         self.btn_pause.setText(t("btn_resume") if self._is_paused else t("btn_pause"))
         self.btn_cancel.setText(t("btn_cancel"))
 
+        self.lbl_empty_title.setText(t("empty_queue_title"))
+        self.lbl_empty_hint.setText(t("empty_queue_hint"))
+
         self.table.setHorizontalHeaderLabels(
             [
                 t("col_file"),
@@ -718,6 +763,7 @@ class SawItMainWindow(QMainWindow):
         for row_idx, item in enumerate(items):
             self._row_map[item["id"]] = row_idx
             self._populate_row(row_idx, item)
+        self.queue_stack.setCurrentIndex(1 if len(items) > 0 else 0)
 
     def _populate_row(self, row_idx: int, item: Dict[str, Any]) -> None:
         orig_sz = int(item.get("orig_size", 0))

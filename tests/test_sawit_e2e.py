@@ -41,6 +41,8 @@ from core.hardware import detect_hardware
 from core.i18n import OVERWRITE_KEYWORDS, SUPPORTED_LANGUAGES, I18nManager
 
 SANDBOX_DIR = BASE_DIR / "tests" / "sandbox"
+TEST_DB_PATH = SANDBOX_DIR / "test_sawit_queue.db"
+os.environ["SAWIT_DB_PATH"] = str(TEST_DB_PATH)
 
 
 def generate_sandbox_samples() -> None:

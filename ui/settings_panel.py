@@ -1,7 +1,6 @@
 """
 SawIt (Saw it) — Advanced Compression Settings Panel
-Uses Modern Section Cards (QFrame#SettingsCard) with dedicated FontAwesome header bars
-instead of legacy QGroupBox borders that cut through title text.
+Compact, proportional Modern Section Cards (QFrame#SettingsCard) with bounded form controls.
 """
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -12,6 +11,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QSizePolicy,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -23,22 +23,24 @@ from ui.theme import fa_icon
 
 
 class SettingsCard(QFrame):
-    """Clean modern card container with an icon + Space Grotesk header and divider line."""
+    """Compact modern card container with an icon + Space Grotesk header and divider line."""
 
     def __init__(self, icon_name: str, icon_color: str = "#10b981", parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("SettingsCard")
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
 
         self.root_layout = QVBoxLayout(self)
-        self.root_layout.setContentsMargins(18, 16, 18, 18)
-        self.root_layout.setSpacing(12)
+        self.root_layout.setContentsMargins(14, 12, 14, 14)
+        self.root_layout.setSpacing(8)
 
-        # Header Row
+        # Compact Header Row
         header_row = QHBoxLayout()
-        header_row.setSpacing(10)
+        header_row.setContentsMargins(0, 0, 0, 0)
+        header_row.setSpacing(8)
 
         self.lbl_icon = QLabel()
-        self.lbl_icon.setPixmap(fa_icon(icon_name, icon_color).pixmap(18, 18))
+        self.lbl_icon.setPixmap(fa_icon(icon_name, icon_color).pixmap(16, 16))
         header_row.addWidget(self.lbl_icon)
 
         self.lbl_title = QLabel()
@@ -53,11 +55,14 @@ class SettingsCard(QFrame):
         divider.setFrameShape(QFrame.Shape.HLine)
         self.root_layout.addWidget(divider)
 
-        # Form Layout inside the card
+        # Compact Form Layout inside the card (WrapLongRows / DontWrapRows with non-expanding fields)
         self.form_layout = QFormLayout()
-        self.form_layout.setVerticalSpacing(12)
-        self.form_layout.setHorizontalSpacing(16)
+        self.form_layout.setContentsMargins(0, 4, 0, 0)
+        self.form_layout.setVerticalSpacing(8)
+        self.form_layout.setHorizontalSpacing(14)
+        self.form_layout.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
         self.form_layout.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.form_layout.setFormAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self.root_layout.addLayout(self.form_layout)
 
     def setTitle(self, text: str) -> None:
@@ -65,7 +70,7 @@ class SettingsCard(QFrame):
 
 
 class SettingsPanel(QWidget):
-    """Detailed per-engine configuration tab with live i18n updates and modern cards."""
+    """Detailed per-engine configuration tab with compact, proportional cards."""
 
     settings_changed = Signal()
 
@@ -81,11 +86,11 @@ class SettingsPanel(QWidget):
 
     def _build_ui(self) -> None:
         main_layout = QVBoxLayout(self)
-        main_layout.setSpacing(16)
-        main_layout.setContentsMargins(16, 16, 16, 16)
+        main_layout.setSpacing(12)
+        main_layout.setContentsMargins(14, 14, 14, 14)
 
         top_row = QHBoxLayout()
-        top_row.setSpacing(16)
+        top_row.setSpacing(12)
 
         # 1. Video Card
         self.grp_video = SettingsCard("fa6s.film", "#10b981")
@@ -93,6 +98,7 @@ class SettingsPanel(QWidget):
 
         self.lbl_v_codec = QLabel()
         self.cmb_v_codec = QComboBox()
+        self.cmb_v_codec.setFixedWidth(250)
         self.cmb_v_codec.addItem("H.265 / HEVC (Best Compression)", "hevc")
         self.cmb_v_codec.addItem("H.264 / AVC (Universal Compatibility)", "h264")
         self.cmb_v_codec.currentIndexChanged.connect(self._on_field_edited)
@@ -100,6 +106,7 @@ class SettingsPanel(QWidget):
 
         self.lbl_v_cq = QLabel()
         self.spn_v_cq = QSpinBox()
+        self.spn_v_cq.setFixedWidth(95)
         self.spn_v_cq.setRange(18, 35)
         self.spn_v_cq.setValue(24)
         self.spn_v_cq.valueChanged.connect(self._on_field_edited)
@@ -107,6 +114,7 @@ class SettingsPanel(QWidget):
 
         self.lbl_v_res = QLabel()
         self.cmb_v_res = QComboBox()
+        self.cmb_v_res.setFixedWidth(250)
         self.cmb_v_res.addItem("Original Resolution", "original")
         self.cmb_v_res.addItem("Max 1080p (Full HD)", "1080p")
         self.cmb_v_res.addItem("Max 720p (HD)", "720p")
@@ -115,6 +123,7 @@ class SettingsPanel(QWidget):
 
         self.lbl_v_audio = QLabel()
         self.cmb_v_audio = QComboBox()
+        self.cmb_v_audio.setFixedWidth(250)
         self.cmb_v_audio.addItem("AAC 128 kbps (Recommended)", "aac_128k")
         self.cmb_v_audio.addItem("AAC 192 kbps (High)", "aac_192k")
         self.cmb_v_audio.addItem("Copy Original Audio Stream", "copy")
@@ -129,6 +138,7 @@ class SettingsPanel(QWidget):
 
         self.lbl_p_mode = QLabel()
         self.cmb_p_mode = QComboBox()
+        self.cmb_p_mode.setFixedWidth(250)
         self.cmb_p_mode.addItem("", "quality")
         self.cmb_p_mode.addItem("", "target_range")
         self.cmb_p_mode.currentIndexChanged.connect(self._on_photo_mode_changed)
@@ -136,6 +146,7 @@ class SettingsPanel(QWidget):
 
         self.lbl_p_quality = QLabel()
         self.spn_p_quality = QSpinBox()
+        self.spn_p_quality.setFixedWidth(105)
         self.spn_p_quality.setRange(1, 100)
         self.spn_p_quality.setSuffix(" %")
         self.spn_p_quality.setValue(80)
@@ -144,6 +155,7 @@ class SettingsPanel(QWidget):
 
         self.lbl_p_min = QLabel()
         self.spn_p_min = QDoubleSpinBox()
+        self.spn_p_min.setFixedWidth(105)
         self.spn_p_min.setRange(0.05, 50.0)
         self.spn_p_min.setSingleStep(0.1)
         self.spn_p_min.setSuffix(" MB")
@@ -153,6 +165,7 @@ class SettingsPanel(QWidget):
 
         self.lbl_p_max = QLabel()
         self.spn_p_max = QDoubleSpinBox()
+        self.spn_p_max.setFixedWidth(105)
         self.spn_p_max.setRange(0.1, 100.0)
         self.spn_p_max.setSingleStep(0.1)
         self.spn_p_max.setSuffix(" MB")
@@ -177,6 +190,7 @@ class SettingsPanel(QWidget):
 
         self.lbl_pdf_preset = QLabel()
         self.cmb_pdf_preset = QComboBox()
+        self.cmb_pdf_preset.setFixedWidth(250)
         self.cmb_pdf_preset.addItem("", "high")
         self.cmb_pdf_preset.addItem("", "balanced")
         self.cmb_pdf_preset.addItem("", "extreme")
@@ -185,6 +199,7 @@ class SettingsPanel(QWidget):
 
         self.lbl_office_q = QLabel()
         self.spn_office_q = QSpinBox()
+        self.spn_office_q.setFixedWidth(105)
         self.spn_office_q.setRange(20, 95)
         self.spn_office_q.setSuffix(" %")
         self.spn_office_q.setValue(78)

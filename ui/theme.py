@@ -273,9 +273,9 @@ QComboBox {{
     background-color: {bg_input};
     color: {text_main};
     border: 1px solid {border_col};
-    border-radius: 8px;
-    padding: 6px 34px 6px 12px;
-    min-height: 24px;
+    border-radius: 7px;
+    padding: 4px 30px 4px 10px;
+    min-height: 20px;
 }}
 QComboBox:hover {{
     border-color: {accent_green};
@@ -286,16 +286,16 @@ QComboBox:focus {{
 QComboBox::drop-down {{
     subcontrol-origin: padding;
     subcontrol-position: top right;
-    width: 30px;
+    width: 26px;
     border-left: 1px solid {border_subtle};
-    border-top-right-radius: 8px;
-    border-bottom-right-radius: 8px;
+    border-top-right-radius: 7px;
+    border-bottom-right-radius: 7px;
     background: transparent;
 }}
 QComboBox::down-arrow {{
     image: url({chev_down});
-    width: 14px;
-    height: 14px;
+    width: 13px;
+    height: 13px;
 }}
 QComboBox QAbstractItemView {{
     font-family: '{BODY_FONT_FAMILY}', 'Segoe UI', sans-serif;
@@ -303,7 +303,7 @@ QComboBox QAbstractItemView {{
     background-color: {bg_card};
     color: {text_main};
     border: 1px solid {accent_green};
-    border-radius: 8px;
+    border-radius: 7px;
     padding: 4px;
     selection-background-color: {tab_active_bg};
     selection-color: #ffffff;
@@ -318,9 +318,9 @@ QSpinBox, QDoubleSpinBox, QLineEdit {{
     background-color: {bg_input};
     color: {text_main};
     border: 1px solid {border_col};
-    border-radius: 8px;
-    padding: 5px 30px 5px 10px;
-    min-height: 24px;
+    border-radius: 7px;
+    padding: 4px 26px 4px 10px;
+    min-height: 20px;
 }}
 QSpinBox:hover, QDoubleSpinBox:hover, QLineEdit:hover {{
     border-color: {accent_green};
