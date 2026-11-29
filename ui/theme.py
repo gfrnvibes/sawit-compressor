@@ -1,12 +1,11 @@
 """
-SawIt (Saw it) — Modern Design System, Typography & FontAwesome Icon Helper
-- Large / Heading Font: Space Grotesk
-- Small / Body & UI Controls Font: Bricolage Grotesque
+SawIt (Saw it) — Modern Design System, Crisp Static Typography & FontAwesome Icon Helper
+- Large / Heading Font: Space Grotesk (Static Medium, SemiBold, Bold TTFs for crisp DirectWrite hinting)
+- Small / Body & UI Controls Font: Bricolage Grotesque (Static Regular, Medium, SemiBold, Bold TTFs)
 - Icons: FontAwesome 6 via qtawesome
-- Polished custom QSS for Dropdowns (QComboBox), ScrollBars, SpinBoxes, CheckBoxes, and Tables
+- Modern Card Containers (replaces legacy QGroupBox border-cut titles) & high-contrast Tab Bar
 """
 from pathlib import Path
-from typing import Optional
 
 import qtawesome as qta
 from PySide6.QtGui import QFont, QFontDatabase, QIcon
@@ -24,48 +23,43 @@ BODY_FONT_FAMILY = "Bricolage Grotesque"
 
 
 def load_custom_fonts() -> tuple[str, str]:
-    """Load Space Grotesk and Bricolage Grotesque TTF files into QFontDatabase."""
+    """
+    Load static weight TTF files for Space Grotesk and Bricolage Grotesque into QFontDatabase.
+    Using static weight TTFs instead of variable fonts prevents blurry faux-bold synthesis on Windows Qt.
+    """
     global HEADING_FONT_FAMILY, BODY_FONT_FAMILY
 
-    sg_path = FONTS_DIR / "SpaceGrotesk.ttf"
-    bg_path = FONTS_DIR / "BricolageGrotesque.ttf"
-
-    if sg_path.exists():
-        font_id = QFontDatabase.addApplicationFont(str(sg_path))
-        if font_id != -1:
-            fams = QFontDatabase.applicationFontFamilies(font_id)
-            if fams:
-                HEADING_FONT_FAMILY = fams[0]
-
-    if bg_path.exists():
-        font_id = QFontDatabase.addApplicationFont(str(bg_path))
-        if font_id != -1:
-            fams = QFontDatabase.applicationFontFamilies(font_id)
-            if fams:
-                BODY_FONT_FAMILY = fams[0]
+    if FONTS_DIR.exists():
+        for ttf_file in sorted(FONTS_DIR.glob("*.ttf")):
+            font_id = QFontDatabase.addApplicationFont(str(ttf_file))
+            if font_id != -1:
+                fams = QFontDatabase.applicationFontFamilies(font_id)
+                if fams:
+                    fam_name = fams[0]
+                    if "Space" in fam_name:
+                        HEADING_FONT_FAMILY = fam_name
+                    elif "Bricolage" in fam_name:
+                        BODY_FONT_FAMILY = fam_name
 
     logger.info(
-        f"Loaded Typography -> Heading: '{HEADING_FONT_FAMILY}', Body: '{BODY_FONT_FAMILY}'"
+        f"Loaded Crisp Static Typography -> Heading: '{HEADING_FONT_FAMILY}', Body: '{BODY_FONT_FAMILY}'"
     )
     return HEADING_FONT_FAMILY, BODY_FONT_FAMILY
 
 
-def heading_font(size_px: int = 18, weight: QFont.Weight = QFont.Weight.Bold) -> QFont:
-    font = QFont(HEADING_FONT_FAMILY)
-    font.setPixelSize(size_px)
-    font.setWeight(weight)
-    return font
-
-
-def body_font(size_px: int = 13, weight: QFont.Weight = QFont.Weight.Normal) -> QFont:
-    font = QFont(BODY_FONT_FAMILY)
-    font.setPixelSize(size_px)
-    font.setWeight(weight)
-    return font
+def apply_crisp_app_font(app) -> None:
+    """Apply crisp antialiased base font to QApplication."""
+    font = QFont(BODY_FONT_FAMILY, 10)
+    font.setWeight(QFont.Weight.Medium)
+    font.setStyleStrategy(
+        QFont.StyleStrategy.PreferAntialias | QFont.StyleStrategy.PreferQuality
+    )
+    font.setHintingPreference(QFont.HintingPreference.PreferFullHinting)
+    app.setFont(font)
 
 
 def fa_icon(name: str, color: str = "#10b981", scale_factor: float = 1.0) -> QIcon:
-    """Safely return a FontAwesome 6 / 5 icon via qtawesome."""
+    """Safely return a crisp FontAwesome 6 / 5 vector icon via qtawesome."""
     try:
         return qta.icon(name, color=color, scale_factor=scale_factor)
     except Exception:
@@ -79,50 +73,54 @@ def fa_icon(name: str, color: str = "#10b981", scale_factor: float = 1.0) -> QIc
 def build_stylesheet(theme: str = "dark") -> str:
     """
     Generate complete modern QSS with Space Grotesk for large headings,
-    Bricolage Grotesque for body/small text, and custom SVG dropdown/scrollbar/checkbox controls.
+    Bricolage Grotesque for body/small text, clean Settings Cards, and custom SVG controls.
     """
     chev_down = (ICONS_DIR / "chevron-down.svg").as_posix()
     chev_up = (ICONS_DIR / "chevron-up.svg").as_posix()
     check_svg = (ICONS_DIR / "check.svg").as_posix()
 
     if theme == "light":
-        bg_main = "#f4f7fb"
+        bg_main = "#f1f5f9"
         bg_card = "#ffffff"
+        bg_section = "#f8fafc"
         bg_alt = "#f8fafc"
         bg_input = "#ffffff"
-        bg_hover = "#eef2f6"
+        bg_hover = "#e2e8f0"
         text_main = "#0f172a"
-        text_muted = "#64748b"
+        text_muted = "#475569"
         border_col = "#cbd5e1"
         border_subtle = "#e2e8f0"
         accent_green = "#059669"
-        accent_green_light = "#10b981"
         accent_amber = "#d97706"
         scroll_track = "#f1f5f9"
         scroll_thumb = "#cbd5e1"
-        scroll_thumb_hover = "#94a3b8"
+        scroll_thumb_hover = "#059669"
         table_header_bg = "#f1f5f9"
         table_header_fg = "#0f172a"
         sel_bg = "rgba(16, 185, 129, 0.14)"
+        tab_active_bg = "#059669"
+        tab_active_fg = "#ffffff"
     else:
         bg_main = "#0b1120"
-        bg_card = "#131c31"
-        bg_alt = "#17223b"
-        bg_input = "#17223b"
-        bg_hover = "#1e2d4d"
-        text_main = "#f1f5f9"
+        bg_card = "#111a2e"
+        bg_section = "#16213a"
+        bg_alt = "#16223b"
+        bg_input = "#192642"
+        bg_hover = "#223357"
+        text_main = "#f8fafc"
         text_muted = "#94a3b8"
-        border_col = "#293856"
-        border_subtle = "#1e293b"
+        border_col = "#2a3b5c"
+        border_subtle = "#1e2c47"
         accent_green = "#10b981"
-        accent_green_light = "#34d399"
         accent_amber = "#f59e0b"
         scroll_track = "#0f172a"
         scroll_thumb = "#334155"
         scroll_thumb_hover = "#10b981"
-        table_header_bg = "#17223b"
+        table_header_bg = "#16223b"
         table_header_fg = "#fbbf24"
-        sel_bg = "rgba(16, 185, 129, 0.20)"
+        sel_bg = "rgba(16, 185, 129, 0.22)"
+        tab_active_bg = "#059669"
+        tab_active_fg = "#ffffff"
 
     return f"""
 /* ================= BASE & TYPOGRAPHY ================= */
@@ -136,6 +134,7 @@ QMainWindow, QDialog, QWidget {{
 QLabel {{
     background: transparent;
     font-family: '{BODY_FONT_FAMILY}', 'Segoe UI', sans-serif;
+    font-size: 13px;
 }}
 
 /* Large Text / Headings use Space Grotesk */
@@ -144,7 +143,6 @@ QLabel#BrandTitle {{
     font-size: 26px;
     font-weight: 700;
     color: {accent_green};
-    letter-spacing: -0.5px;
 }}
 
 QLabel#DropTitle {{
@@ -152,7 +150,13 @@ QLabel#DropTitle {{
     font-size: 19px;
     font-weight: 700;
     color: {accent_green};
-    letter-spacing: -0.3px;
+}}
+
+QLabel#CardHeaderTitle {{
+    font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: {accent_green};
 }}
 
 QLabel#SectionHeading {{
@@ -161,58 +165,58 @@ QLabel#SectionHeading {{
     font-weight: 700;
 }}
 
-/* ================= GROUPBOX & CARDS ================= */
-QGroupBox {{
-    font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
-    font-size: 14px;
-    font-weight: 700;
-    background-color: {bg_card};
-    border: 1px solid {border_col};
-    border-radius: 10px;
-    margin-top: 14px;
-    padding: 16px 12px 12px 12px;
-    color: {accent_green};
-}}
-QGroupBox::title {{
-    subcontrol-origin: margin;
-    left: 14px;
-    padding: 0 8px;
-}}
-
+/* ================= MODERN CARDS & CONTAINERS ================= */
 QFrame#ControlCard {{
     background-color: {bg_card};
     border: 1px solid {border_col};
     border-radius: 12px;
 }}
 
+QFrame#SettingsCard {{
+    background-color: {bg_section};
+    border: 1px solid {border_col};
+    border-radius: 12px;
+}}
+
+QFrame#CardDivider {{
+    background-color: {border_col};
+    max-height: 1px;
+    min-height: 1px;
+    border: none;
+}}
+
 /* ================= TABS ================= */
 QTabWidget::pane {{
     border: 1px solid {border_col};
-    border-radius: 10px;
+    border-top-right-radius: 10px;
+    border-bottom-left-radius: 10px;
+    border-bottom-right-radius: 10px;
     background-color: {bg_card};
     top: -1px;
 }}
 QTabBar::tab {{
     font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
-    background-color: {bg_alt};
+    background-color: {bg_section};
     color: {text_muted};
-    padding: 9px 18px;
+    padding: 10px 20px;
     margin-right: 6px;
     border: 1px solid {border_col};
     border-bottom: none;
-    border-top-left-radius: 8px;
-    border-top-right-radius: 8px;
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
 }}
-QTabBar::tab:hover {{
+QTabBar::tab:hover:!selected {{
     color: {text_main};
     background-color: {bg_hover};
+    border-color: {accent_green};
 }}
 QTabBar::tab:selected {{
-    background-color: {accent_green};
-    color: #ffffff;
+    background-color: {tab_active_bg};
+    color: {tab_active_fg};
     border-color: {accent_green};
+    font-weight: 700;
 }}
 
 /* ================= BUTTONS ================= */
@@ -244,7 +248,7 @@ QPushButton#PrimaryStartButton {{
     font-size: 14px;
     font-weight: 700;
     background-color: #10b981;
-    color: #06120e;
+    color: #04130e;
     border: none;
     border-radius: 8px;
     padding: 8px 22px;
@@ -266,8 +270,8 @@ QComboBox {{
     color: {text_main};
     border: 1px solid {border_col};
     border-radius: 8px;
-    padding: 6px 32px 6px 12px;
-    min-height: 22px;
+    padding: 6px 34px 6px 12px;
+    min-height: 24px;
 }}
 QComboBox:hover {{
     border-color: {accent_green};
@@ -278,7 +282,7 @@ QComboBox:focus {{
 QComboBox::drop-down {{
     subcontrol-origin: padding;
     subcontrol-position: top right;
-    width: 28px;
+    width: 30px;
     border-left: 1px solid {border_subtle};
     border-top-right-radius: 8px;
     border-bottom-right-radius: 8px;
@@ -291,12 +295,13 @@ QComboBox::down-arrow {{
 }}
 QComboBox QAbstractItemView {{
     font-family: '{BODY_FONT_FAMILY}', 'Segoe UI', sans-serif;
+    font-size: 13px;
     background-color: {bg_card};
     color: {text_main};
     border: 1px solid {accent_green};
     border-radius: 8px;
     padding: 4px;
-    selection-background-color: {accent_green};
+    selection-background-color: {tab_active_bg};
     selection-color: #ffffff;
     outline: 0px;
 }}
@@ -310,16 +315,21 @@ QSpinBox, QDoubleSpinBox, QLineEdit {{
     color: {text_main};
     border: 1px solid {border_col};
     border-radius: 8px;
-    padding: 5px 28px 5px 10px;
-    min-height: 22px;
+    padding: 5px 30px 5px 10px;
+    min-height: 24px;
 }}
 QSpinBox:hover, QDoubleSpinBox:hover, QLineEdit:hover {{
     border-color: {accent_green};
 }}
+QSpinBox:disabled, QDoubleSpinBox:disabled {{
+    background-color: {bg_alt};
+    color: {text_muted};
+    border-color: {border_subtle};
+}}
 QSpinBox::up-button, QDoubleSpinBox::up-button {{
     subcontrol-origin: border;
     subcontrol-position: top right;
-    width: 22px;
+    width: 24px;
     border-left: 1px solid {border_subtle};
     border-bottom: 1px solid {border_subtle};
     border-top-right-radius: 8px;
@@ -328,7 +338,7 @@ QSpinBox::up-button, QDoubleSpinBox::up-button {{
 QSpinBox::down-button, QDoubleSpinBox::down-button {{
     subcontrol-origin: border;
     subcontrol-position: bottom right;
-    width: 22px;
+    width: 24px;
     border-left: 1px solid {border_subtle};
     border-bottom-right-radius: 8px;
     background: transparent;
@@ -388,7 +398,7 @@ QTableWidget::item {{
 }}
 QHeaderView::section {{
     font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     background-color: {table_header_bg};
     color: {table_header_fg};
@@ -450,7 +460,7 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
 /* ================= PROGRESS BAR & LOGS ================= */
 QProgressBar {{
     font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     background-color: {bg_alt};
     color: {text_main};
@@ -468,7 +478,7 @@ QPlainTextEdit {{
     color: #34d399;
     border: 1px solid {border_col};
     border-radius: 8px;
-    padding: 8px;
+    padding: 10px;
     font-family: 'Cascadia Code', 'Consolas', monospace;
     font-size: 12px;
 }}

@@ -209,12 +209,21 @@ def run_headless_cli(args: argparse.Namespace) -> int:
 
 
 def run_gui(initial_inputs: list[str] | None = None, lang_override: str | None = None) -> int:
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QGuiApplication
     from PySide6.QtWidgets import QApplication
     from ui.main_window import SawItMainWindow
+    from ui.theme import apply_crisp_app_font, load_custom_fonts
+
+    QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
+        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
+    )
 
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(APP_VERSION)
+    load_custom_fonts()
+    apply_crisp_app_font(app)
 
     config = ConfigManager()
     if lang_override:

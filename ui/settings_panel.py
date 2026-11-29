@@ -1,19 +1,15 @@
 """
 SawIt (Saw it) — Advanced Compression Settings Panel
-Allows configuring:
-- Video Codec (HEVC / H.264), CQ/CRF (18-35), Max Resolution, Audio Bitrate
-- Photo Mode: Percentage Quality (1-100%) OR Target Size Range (Min MB – Max MB)
-- HEIC -> JPG auto-conversion & Smart PNG Quantization
-- PDF Compression Preset (High 150 DPI, Balanced 120 DPI, Extreme 72 DPI)
-- Office Document Internal Image Quality (%)
+Uses Modern Section Cards (QFrame#SettingsCard) with dedicated FontAwesome header bars
+instead of legacy QGroupBox borders that cut through title text.
 """
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
-    QGroupBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QSpinBox,
@@ -23,10 +19,53 @@ from PySide6.QtWidgets import (
 
 from core.config import ConfigManager
 from core.i18n import I18nManager
+from ui.theme import fa_icon
+
+
+class SettingsCard(QFrame):
+    """Clean modern card container with an icon + Space Grotesk header and divider line."""
+
+    def __init__(self, icon_name: str, icon_color: str = "#10b981", parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("SettingsCard")
+
+        self.root_layout = QVBoxLayout(self)
+        self.root_layout.setContentsMargins(18, 16, 18, 18)
+        self.root_layout.setSpacing(12)
+
+        # Header Row
+        header_row = QHBoxLayout()
+        header_row.setSpacing(10)
+
+        self.lbl_icon = QLabel()
+        self.lbl_icon.setPixmap(fa_icon(icon_name, icon_color).pixmap(18, 18))
+        header_row.addWidget(self.lbl_icon)
+
+        self.lbl_title = QLabel()
+        self.lbl_title.setObjectName("CardHeaderTitle")
+        header_row.addWidget(self.lbl_title)
+        header_row.addStretch()
+        self.root_layout.addLayout(header_row)
+
+        # Subtle Divider Line
+        divider = QFrame()
+        divider.setObjectName("CardDivider")
+        divider.setFrameShape(QFrame.Shape.HLine)
+        self.root_layout.addWidget(divider)
+
+        # Form Layout inside the card
+        self.form_layout = QFormLayout()
+        self.form_layout.setVerticalSpacing(12)
+        self.form_layout.setHorizontalSpacing(16)
+        self.form_layout.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.root_layout.addLayout(self.form_layout)
+
+    def setTitle(self, text: str) -> None:
+        self.lbl_title.setText(text)
 
 
 class SettingsPanel(QWidget):
-    """Detailed per-engine configuration tab with live i18n updates."""
+    """Detailed per-engine configuration tab with live i18n updates and modern cards."""
 
     settings_changed = Signal()
 
@@ -42,15 +81,15 @@ class SettingsPanel(QWidget):
 
     def _build_ui(self) -> None:
         main_layout = QVBoxLayout(self)
-        main_layout.setSpacing(14)
-        main_layout.setContentsMargins(14, 14, 14, 14)
+        main_layout.setSpacing(16)
+        main_layout.setContentsMargins(16, 16, 16, 16)
 
         top_row = QHBoxLayout()
+        top_row.setSpacing(16)
 
-        # 1. Video Group
-        self.grp_video = QGroupBox()
-        v_form = QFormLayout(self.grp_video)
-        v_form.setSpacing(10)
+        # 1. Video Card
+        self.grp_video = SettingsCard("fa6s.film", "#10b981")
+        v_form = self.grp_video.form_layout
 
         self.lbl_v_codec = QLabel()
         self.cmb_v_codec = QComboBox()
@@ -84,10 +123,9 @@ class SettingsPanel(QWidget):
 
         top_row.addWidget(self.grp_video, stretch=1)
 
-        # 2. Photo Group
-        self.grp_photo = QGroupBox()
-        p_form = QFormLayout(self.grp_photo)
-        p_form.setSpacing(10)
+        # 2. Photo Card
+        self.grp_photo = SettingsCard("fa6s.image", "#38bdf8")
+        p_form = self.grp_photo.form_layout
 
         self.lbl_p_mode = QLabel()
         self.cmb_p_mode = QComboBox()
@@ -133,10 +171,9 @@ class SettingsPanel(QWidget):
         top_row.addWidget(self.grp_photo, stretch=1)
         main_layout.addLayout(top_row)
 
-        # 3. PDF & Office Group
-        self.grp_docs = QGroupBox()
-        d_form = QFormLayout(self.grp_docs)
-        d_form.setSpacing(10)
+        # 3. PDF & Office Card
+        self.grp_docs = SettingsCard("fa6s.file-pdf", "#f59e0b")
+        d_form = self.grp_docs.form_layout
 
         self.lbl_pdf_preset = QLabel()
         self.cmb_pdf_preset = QComboBox()

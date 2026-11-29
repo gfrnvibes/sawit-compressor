@@ -461,7 +461,7 @@ class SawItMainWindow(QMainWindow):
         self.progress_bar.setValue(0)
         self.progress_bar.setFixedHeight(18)
         q_layout.addWidget(self.progress_bar)
-        self.tabs.addTab(queue_tab, fa_icon("fa6s.list-check", "#10b981"), "")
+        self.tabs.addTab(queue_tab, fa_icon("fa6s.list-check", "#ffffff"), "")
 
         # Tab 2: Detailed Settings
         self.settings_panel = SettingsPanel(self.config, self.i18n, self)
@@ -475,6 +475,10 @@ class SawItMainWindow(QMainWindow):
         self.txt_logs.setReadOnly(True)
         l_layout.addWidget(self.txt_logs)
         self.tabs.addTab(log_tab, fa_icon("fa6s.terminal", "#10b981"), "")
+
+        self.tabs.setIconSize(QSize(16, 16))
+        self.tabs.currentChanged.connect(self._update_tab_icons)
+        self._update_tab_icons(self.tabs.currentIndex())
 
         root.addWidget(self.tabs, stretch=1)
 
@@ -535,6 +539,13 @@ class SawItMainWindow(QMainWindow):
             self.cmb_out_mode.setCurrentIndex(idx_om)
         self._update_output_mode_highlight()
         self._updating_controls = False
+
+    def _update_tab_icons(self, active_idx: int) -> None:
+        """Ensure active tab icon is pure white (#ffffff) for high contrast against emerald green tab."""
+        tab_icons = ["fa6s.list-check", "fa6s.sliders", "fa6s.terminal"]
+        for i, icon_name in enumerate(tab_icons):
+            color = "#ffffff" if i == active_idx else "#10b981"
+            self.tabs.setTabIcon(i, fa_icon(icon_name, color))
 
     def _apply_theme(self) -> None:
         theme = self.config.get("theme", "dark")
