@@ -1,17 +1,11 @@
 """
 SawIt (Saw it) — Batch Completion Summary Card & Smart Locale-Aware Support Dialog
-Displays:
-1. Batch Completion Summary (space saved, percentage, duration, counts)
-2. Smart Locale-Aware Support Buttons:
-   - Indonesian (id): Saweria / Trakteer
-   - Malay (ms): Ko-fi / Saweria
-   - Global (en, es, ru, zh): Ko-fi / Buy Me a Coffee & GitHub Sponsors
-3. Personal Lifetime Space Saved Stats & Category Breakdown + Partner Tools
+Uses Space Grotesk for large headings, Bricolage Grotesque for body text, and FontAwesome icons.
 """
 import webbrowser
 from typing import Optional
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QDialog,
     QFrame,
@@ -32,12 +26,13 @@ from core.config import (
 from core.database import DatabaseManager
 from core.i18n import I18nManager
 from core.worker import BatchSummary
+from ui.theme import HEADING_FONT_FAMILY, fa_icon
 
 
 class SummarySupportDialog(QDialog):
     """
     Can be opened either right after a batch finishes (with summary != None)
-    or anytime via the "🌴 About & Support SawIt" header button.
+    or anytime via the "About & Support SawIt" header button.
     """
 
     def __init__(
@@ -56,10 +51,11 @@ class SummarySupportDialog(QDialog):
         title = (
             self.i18n.t("summary_title")
             if self.summary is not None
-            else f"🌴 {APP_NAME} v{APP_VERSION}"
+            else f"{APP_NAME} v{APP_VERSION}"
         )
         self.setWindowTitle(title)
-        self.setMinimumWidth(560)
+        self.setWindowIcon(fa_icon("fa6s.seedling", "#10b981"))
+        self.setMinimumWidth(580)
         self.setModal(True)
 
         self._build_ui()
@@ -73,10 +69,16 @@ class SummarySupportDialog(QDialog):
         if self.summary is not None:
             card = QFrame()
             card.setStyleSheet(
-                "QFrame { background-color: rgba(16, 185, 129, 0.14); "
+                "QFrame { background-color: rgba(16, 185, 129, 0.12); "
                 "border: 1px solid #10b981; border-radius: 10px; padding: 12px; }"
             )
             c_layout = QVBoxLayout(card)
+
+            head_row = QHBoxLayout()
+            ico = QLabel()
+            ico.setPixmap(fa_icon("fa6s.circle-check", "#10b981").pixmap(22, 22))
+            ico.setStyleSheet("border: none;")
+            head_row.addWidget(ico)
 
             headline = QLabel(
                 self.i18n.t(
@@ -87,8 +89,11 @@ class SummarySupportDialog(QDialog):
                 )
             )
             headline.setWordWrap(True)
-            headline.setStyleSheet("font-size: 16px; font-weight: bold; color: #10b981; border: none;")
-            c_layout.addWidget(headline)
+            headline.setStyleSheet(
+                f"font-family: '{HEADING_FONT_FAMILY}'; font-size: 16px; font-weight: 700; color: #10b981; border: none;"
+            )
+            head_row.addWidget(headline, stretch=1)
+            c_layout.addLayout(head_row)
 
             details = QLabel(
                 self.i18n.t(
@@ -118,6 +123,12 @@ class SummarySupportDialog(QDialog):
         )
         lf_layout = QVBoxLayout(life_frame)
 
+        life_head = QHBoxLayout()
+        life_ico = QLabel()
+        life_ico.setPixmap(fa_icon("fa6s.trophy", "#f59e0b").pixmap(20, 20))
+        life_ico.setStyleSheet("border: none;")
+        life_head.addWidget(life_ico)
+
         lbl_life = QLabel(
             self.i18n.t(
                 "footer_lifetime",
@@ -125,22 +136,30 @@ class SummarySupportDialog(QDialog):
                 count=f"{total_files:,}",
             )
         )
-        lbl_life.setStyleSheet("font-size: 15px; font-weight: bold; color: #f59e0b; border: none;")
-        lf_layout.addWidget(lbl_life)
+        lbl_life.setStyleSheet(
+            f"font-family: '{HEADING_FONT_FAMILY}'; font-size: 15px; font-weight: 700; color: #f59e0b; border: none;"
+        )
+        life_head.addWidget(lbl_life, stretch=1)
+        lf_layout.addLayout(life_head)
 
-        # Category Breakdown Bars
+        # Category Breakdown Bars with FontAwesome Icons
         cat_rows = [
-            (self.i18n.t("cat_video"), stats.get("video_saved_bytes", 0)),
-            (self.i18n.t("cat_photo"), stats.get("photo_saved_bytes", 0)),
-            (self.i18n.t("cat_pdf"), stats.get("pdf_saved_bytes", 0)),
-            (self.i18n.t("cat_office"), stats.get("office_saved_bytes", 0)),
-            (self.i18n.t("cat_audio_gif"), stats.get("audio_gif_saved_bytes", 0)),
+            ("fa6s.film", self.i18n.t("cat_video"), stats.get("video_saved_bytes", 0)),
+            ("fa6s.image", self.i18n.t("cat_photo"), stats.get("photo_saved_bytes", 0)),
+            ("fa6s.file-pdf", self.i18n.t("cat_pdf"), stats.get("pdf_saved_bytes", 0)),
+            ("fa6s.file-word", self.i18n.t("cat_office"), stats.get("office_saved_bytes", 0)),
+            ("fa6s.music", self.i18n.t("cat_audio_gif"), stats.get("audio_gif_saved_bytes", 0)),
         ]
         denom = max(1, total_saved)
-        for label_txt, cat_bytes in cat_rows:
+        for icon_name, label_txt, cat_bytes in cat_rows:
             row = QHBoxLayout()
+            c_ico = QLabel()
+            c_ico.setPixmap(fa_icon(icon_name, "#10b981").pixmap(14, 14))
+            c_ico.setStyleSheet("border: none;")
+            row.addWidget(c_ico)
+
             lbl_c = QLabel(f"{label_txt}: {format_bytes(cat_bytes)}")
-            lbl_c.setMinimumWidth(210)
+            lbl_c.setMinimumWidth(205)
             lbl_c.setStyleSheet("font-size: 12px; border: none;")
             row.addWidget(lbl_c)
 
@@ -149,10 +168,6 @@ class SummarySupportDialog(QDialog):
             pct = int(min(100, round((cat_bytes / denom) * 100))) if total_saved > 0 else 0
             bar.setValue(pct)
             bar.setFixedHeight(12)
-            bar.setStyleSheet(
-                "QProgressBar { border: 1px solid #374151; border-radius: 5px; text-align: center; font-size: 10px; } "
-                "QProgressBar::chunk { background-color: #10b981; border-radius: 4px; }"
-            )
             row.addWidget(bar)
             lf_layout.addLayout(row)
 
@@ -166,11 +181,13 @@ class SummarySupportDialog(QDialog):
 
         support_row = QHBoxLayout()
         btn_primary = QPushButton(self.i18n.t("btn_support"))
+        btn_primary.setIcon(fa_icon("fa6s.mug-hot", "#111827"))
+        btn_primary.setIconSize(QSize(16, 16))
         btn_primary.setMinimumHeight(42)
         btn_primary.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_primary.setStyleSheet(
-            "QPushButton { background-color: #f59e0b; color: #111827; font-size: 14px; "
-            "font-weight: bold; padding: 8px 18px; border-radius: 8px; border: none; } "
+            f"QPushButton {{ font-family: '{HEADING_FONT_FAMILY}'; background-color: #f59e0b; color: #111827; "
+            "font-size: 14px; font-weight: 700; padding: 8px 18px; border-radius: 8px; border: none; } "
             "QPushButton:hover { background-color: #fbbf24; }"
         )
         btn_primary.clicked.connect(
@@ -178,12 +195,14 @@ class SummarySupportDialog(QDialog):
         )
         support_row.addWidget(btn_primary, stretch=2)
 
-        btn_secondary = QPushButton(f"💖 {self.support_info['secondary_name']}")
+        btn_secondary = QPushButton(self.support_info["secondary_name"])
+        btn_secondary.setIcon(fa_icon("fa6s.heart", "#ffffff"))
+        btn_secondary.setIconSize(QSize(15, 15))
         btn_secondary.setMinimumHeight(42)
         btn_secondary.setCursor(Qt.CursorShape.PointingHandCursor)
         btn_secondary.setStyleSheet(
-            "QPushButton { background-color: #059669; color: #ffffff; font-size: 13px; "
-            "font-weight: bold; padding: 8px 14px; border-radius: 8px; border: none; } "
+            f"QPushButton {{ font-family: '{HEADING_FONT_FAMILY}'; background-color: #059669; color: #ffffff; "
+            "font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 8px; border: none; } "
             "QPushButton:hover { background-color: #10b981; }"
         )
         btn_secondary.clicked.connect(
@@ -191,12 +210,11 @@ class SummarySupportDialog(QDialog):
         )
         support_row.addWidget(btn_secondary, stretch=1)
 
-        btn_github = QPushButton("⭐ GitHub")
+        btn_github = QPushButton("GitHub")
+        btn_github.setIcon(fa_icon("fa6b.github", "#10b981"))
+        btn_github.setIconSize(QSize(16, 16))
         btn_github.setMinimumHeight(42)
         btn_github.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_github.setStyleSheet(
-            "QPushButton { font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 8px; }"
-        )
         btn_github.clicked.connect(
             lambda: webbrowser.open(self.support_info["github_url"])
         )
@@ -209,16 +227,20 @@ class SummarySupportDialog(QDialog):
             "QFrame { border: 1px solid rgba(156, 163, 175, 0.3); border-radius: 8px; padding: 8px; }"
         )
         pb_layout = QVBoxLayout(partner_box)
-        lbl_rec = QLabel("⚡ Recommended Ecosystem & Hardware:")
-        lbl_rec.setStyleSheet("font-size: 11px; font-weight: bold; color: #9ca3af; border: none;")
+        lbl_rec = QLabel("Recommended Ecosystem & Hardware:")
+        lbl_rec.setStyleSheet(
+            f"font-family: '{HEADING_FONT_FAMILY}'; font-size: 11px; font-weight: 700; color: #9ca3af; border: none;"
+        )
         pb_layout.addWidget(lbl_rec)
 
         rec_btn_row = QHBoxLayout()
         for item in PARTNER_RECOMMENDATIONS:
-            b = QPushButton(f"🔗 {item['title']}")
+            b = QPushButton(item["title"])
+            b.setIcon(fa_icon("fa6s.arrow-up-right-from-square", "#10b981"))
+            b.setIconSize(QSize(12, 12))
             b.setToolTip(item["desc"])
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setStyleSheet("font-size: 11px; padding: 4px 10px; border-radius: 5px;")
+            b.setStyleSheet("font-size: 11px; padding: 5px 10px; border-radius: 6px;")
             url = item["url"]
             b.clicked.connect(lambda checked=False, u=url: webbrowser.open(u))
             rec_btn_row.addWidget(b)
@@ -229,8 +251,8 @@ class SummarySupportDialog(QDialog):
         close_row = QHBoxLayout()
         close_row.addStretch()
         btn_close = QPushButton(self.i18n.t("btn_close"))
+        btn_close.setIcon(fa_icon("fa6s.check", "#10b981"))
         btn_close.setMinimumHeight(36)
-        btn_close.setStyleSheet("padding: 6px 24px; font-weight: 600; border-radius: 6px;")
         btn_close.clicked.connect(self.accept)
         close_row.addWidget(btn_close)
         layout.addLayout(close_row)
