@@ -77,7 +77,11 @@ def build_stylesheet(theme: str = "dark") -> str:
     """
     chev_down = (ICONS_DIR / "chevron-down.svg").as_posix()
     chev_up = (ICONS_DIR / "chevron-up.svg").as_posix()
-    check_svg = (ICONS_DIR / "check.svg").as_posix()
+    chk_checked = (ICONS_DIR / "checkbox-checked.svg").as_posix()
+    chk_hover = (ICONS_DIR / "checkbox-hover.svg").as_posix()
+    chk_unchecked = (
+        ICONS_DIR / ("checkbox-unchecked-light.svg" if theme == "light" else "checkbox-unchecked-dark.svg")
+    ).as_posix()
 
     if theme == "light":
         bg_main = "#f1f5f9"
@@ -361,21 +365,20 @@ QCheckBox {{
     font-weight: 500;
     spacing: 8px;
     color: {text_main};
+    padding: 2px 4px;
 }}
 QCheckBox::indicator {{
     width: 18px;
     height: 18px;
-    border-radius: 5px;
-    border: 1.5px solid {border_col};
-    background-color: {bg_input};
 }}
-QCheckBox::indicator:hover {{
-    border-color: {accent_green};
+QCheckBox::indicator:unchecked {{
+    image: url({chk_unchecked});
+}}
+QCheckBox::indicator:unchecked:hover {{
+    image: url({chk_hover});
 }}
 QCheckBox::indicator:checked {{
-    background-color: {accent_green};
-    border-color: {accent_green};
-    image: url({check_svg});
+    image: url({chk_checked});
 }}
 
 /* ================= TABLE & HEADERS ================= */

@@ -333,23 +333,18 @@ class SawItMainWindow(QMainWindow):
 
         cats_cfg = self.config.get("categories", {})
         self.chk_cat_video = QCheckBox()
-        self.chk_cat_video.setIcon(fa_icon("fa6s.film", "#10b981"))
         self.chk_cat_video.setChecked(cats_cfg.get("video", True))
 
         self.chk_cat_photo = QCheckBox()
-        self.chk_cat_photo.setIcon(fa_icon("fa6s.image", "#38bdf8"))
         self.chk_cat_photo.setChecked(cats_cfg.get("photo", True))
 
         self.chk_cat_pdf = QCheckBox()
-        self.chk_cat_pdf.setIcon(fa_icon("fa6s.file-pdf", "#f87171"))
         self.chk_cat_pdf.setChecked(cats_cfg.get("pdf", True))
 
         self.chk_cat_office = QCheckBox()
-        self.chk_cat_office.setIcon(fa_icon("fa6s.file-word", "#f59e0b"))
         self.chk_cat_office.setChecked(cats_cfg.get("office", True))
 
         self.chk_cat_audio = QCheckBox()
-        self.chk_cat_audio.setIcon(fa_icon("fa6s.music", "#a78bfa"))
         self.chk_cat_audio.setChecked(cats_cfg.get("audio_gif", True))
 
         for chk in (
@@ -359,7 +354,6 @@ class SawItMainWindow(QMainWindow):
             self.chk_cat_office,
             self.chk_cat_audio,
         ):
-            chk.setIconSize(QSize(14, 14))
             chk.stateChanged.connect(self._on_filter_changed)
             row2.addWidget(chk)
 
