@@ -70,6 +70,36 @@ def fa_icon(name: str, color: str = "#10b981", scale_factor: float = 1.0) -> QIc
             return QIcon()
 
 
+def configure_combo_no_elide(combo) -> None:
+    """
+    Ensure a QComboBox and its dropdown popup menu NEVER truncate or elide text with '...':
+    1. Disables text elide mode on the popup view (Qt.TextElideMode.ElideNone)
+    2. Sets SizeAdjustPolicy.AdjustToContents
+    3. Dynamically expands the popup view minimum width to fit the longest item + icon + padding.
+    """
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QComboBox
+
+    combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+    view = combo.view()
+    if view is not None:
+        view.setTextElideMode(Qt.TextElideMode.ElideNone)
+
+    fm = combo.fontMetrics()
+    max_text_w = 0
+    for i in range(combo.count()):
+        w = fm.horizontalAdvance(combo.itemText(i))
+        if w > max_text_w:
+            max_text_w = w
+
+    if max_text_w > 0:
+        total_w = max_text_w + 68  # Icon + left/right padding + drop-down chevron arrow
+        if view is not None:
+            view.setMinimumWidth(total_w)
+        if combo.minimumWidth() < total_w:
+            combo.setMinimumWidth(total_w)
+
+
 def build_stylesheet(theme: str = "dark") -> str:
     """
     Generate complete modern QSS with Space Grotesk for large headings,
@@ -511,17 +541,17 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
 /* ================= PROGRESS BAR & LOGS ================= */
 QProgressBar {{
     font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     background-color: {bg_alt};
     color: {text_main};
     border: 1px solid {border_col};
-    border-radius: 7px;
+    border-radius: 9px;
     text-align: center;
 }}
 QProgressBar::chunk {{
     background-color: {accent_green};
-    border-radius: 6px;
+    border-radius: 8px;
 }}
 
 QPlainTextEdit {{

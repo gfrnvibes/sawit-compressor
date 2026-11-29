@@ -76,6 +76,7 @@ from ui.theme import (
     HEADING_FONT_FAMILY,
     ICONS_DIR,
     build_stylesheet,
+    configure_combo_no_elide,
     fa_icon,
     load_custom_fonts,
 )
@@ -424,7 +425,6 @@ class SawItMainWindow(QMainWindow):
         row1.addWidget(self.lbl_profile)
 
         self.cmb_profile = QComboBox()
-        self.cmb_profile.setFixedWidth(250)
         profile_icons = {
             "default_public": fa_icon("fa6s.shield-halved", "#10b981"),
             "high_quality": fa_icon("fa6s.gem", "#38bdf8"),
@@ -447,7 +447,6 @@ class SawItMainWindow(QMainWindow):
         row1.addWidget(self.lbl_out_mode)
 
         self.cmb_out_mode = QComboBox()
-        self.cmb_out_mode.setFixedWidth(250)
         self.cmb_out_mode.addItem(fa_icon("fa6s.folder-tree", "#10b981"), "", "safe_copy")
         self.cmb_out_mode.addItem(fa_icon("fa6s.folder-open", "#38bdf8"), "", "custom_folder")
         self.cmb_out_mode.addItem(fa_icon("fa6s.triangle-exclamation", "#ef4444"), "", "overwrite")
@@ -673,7 +672,7 @@ class SawItMainWindow(QMainWindow):
         self.progress_bar = QProgressBar()
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
-        self.progress_bar.setFixedHeight(18)
+        self.progress_bar.setFixedHeight(28)
         q_layout.addWidget(self.progress_bar)
         self.tabs.addTab(queue_tab, fa_icon("fa6s.list-check", "#ffffff"), "")
 
@@ -811,6 +810,9 @@ class SawItMainWindow(QMainWindow):
         self.cmb_out_mode.setItemText(0, t("mode_safe_copy"))
         self.cmb_out_mode.setItemText(1, t("mode_custom_folder"))
         self.cmb_out_mode.setItemText(2, t("mode_overwrite"))
+
+        for cmb in (self.cmb_lang, self.cmb_profile, self.cmb_out_mode):
+            configure_combo_no_elide(cmb)
 
         self.txt_custom_out.setPlaceholderText(t("placeholder_out_dir"))
         self.btn_browse_out.setText(t("btn_browse_out"))

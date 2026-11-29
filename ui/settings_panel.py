@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 
 from core.config import ConfigManager
 from core.i18n import I18nManager
-from ui.theme import HEADING_FONT_FAMILY, fa_icon
+from ui.theme import HEADING_FONT_FAMILY, configure_combo_no_elide, fa_icon
 
 
 class InfoLabel(QWidget):
@@ -85,7 +85,7 @@ class SettingsCard(QFrame):
     def __init__(self, icon_name: str, icon_color: str = "#10b981", parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("SettingsCard")
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
 
         self.root_layout = QVBoxLayout(self)
         self.root_layout.setContentsMargins(16, 14, 16, 16)
@@ -120,6 +120,7 @@ class SettingsCard(QFrame):
         self.form_layout.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         self.form_layout.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.root_layout.addLayout(self.form_layout)
+        self.root_layout.addStretch(1)
 
     def setTitle(self, text: str) -> None:
         self.lbl_title.setText(text)
@@ -147,7 +148,6 @@ class SettingsPanel(QWidget):
 
         cols_layout = QHBoxLayout()
         cols_layout.setSpacing(14)
-        cols_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         # ================= COLUMN 1: VIDEO =================
         self.grp_video = SettingsCard("fa6s.film", "#10b981")
@@ -219,7 +219,7 @@ class SettingsPanel(QWidget):
         self.chk_eco_cpu.stateChanged.connect(self._on_field_edited)
         v_form.addRow(self.chk_eco_cpu)
 
-        cols_layout.addWidget(self.grp_video, stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
+        cols_layout.addWidget(self.grp_video, stretch=1)
 
         # ================= COLUMN 2: PHOTO & IMAGES =================
         self.grp_photo = SettingsCard("fa6s.image", "#38bdf8")
@@ -270,7 +270,7 @@ class SettingsPanel(QWidget):
         self.chk_png_quant.stateChanged.connect(self._on_field_edited)
         p_form.addRow(self.chk_png_quant)
 
-        cols_layout.addWidget(self.grp_photo, stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
+        cols_layout.addWidget(self.grp_photo, stretch=1)
 
         # ================= COLUMN 3: DOCUMENTS, AUDIO & GIF =================
         self.grp_docs = SettingsCard("fa6s.file-pdf", "#f59e0b")
@@ -314,7 +314,7 @@ class SettingsPanel(QWidget):
         self.spn_gif_w.valueChanged.connect(self._on_field_edited)
         d_form.addRow(self.lbl_gif_w, self.spn_gif_w)
 
-        cols_layout.addWidget(self.grp_docs, stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
+        cols_layout.addWidget(self.grp_docs, stretch=1)
 
         main_layout.addLayout(cols_layout)
         main_layout.addStretch()
@@ -354,6 +354,17 @@ class SettingsPanel(QWidget):
         self.lbl_office_q.set_content(t("lbl_office_quality"), t("tip_office_quality"))
         self.lbl_audio_br.set_content(t("lbl_audio_bitrate"), t("tip_audio_gif"))
         self.lbl_gif_w.set_content(t("lbl_gif_width"), t("tip_audio_gif"))
+
+        for cmb in (
+            self.cmb_v_codec,
+            self.cmb_v_preset,
+            self.cmb_v_res,
+            self.cmb_v_fps,
+            self.cmb_v_audio,
+            self.cmb_p_mode,
+            self.cmb_pdf_preset,
+        ):
+            configure_combo_no_elide(cmb)
 
         self._updating_ui = False
 
