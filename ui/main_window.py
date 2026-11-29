@@ -1,16 +1,13 @@
 """
 SawIt (Saw it) — Main PySide6 Desktop Window
-Features:
+UI/UX Highlights:
 - Heading Font: Space Grotesk | Body Font: Bricolage Grotesque | Icons: FontAwesome 6
-- Output Location Selector: Auto Subfolder (SawIt_Compressed/), Custom Output Folder (Browse + Open), or In-Place Overwrite
-- Multi-Select & All-Select Queue Table with Selection Counter
-- Rich Right-Click Context Menu:
-  * Preview File (Space / Double-Click) with Prev/Next navigation for Photo/Video
-  * Compress Selected Only
-  * Reset Status to Pending
-  * Show Original File in Explorer
-  * Show Compressed Output in Explorer
-  * Select All (Ctrl+A) & Remove Selected (Delete)
+- Option 1 Unified Drag & Drop inside the Compression Queue Tab:
+  * Empty State: Large interactive Drop Zone (Drag & Drop OR Left-Click to open File Explorer)
+  * Active Queue State: Compact interactive Drop Strip above the Queue Table (Drag & Drop OR Left-Click to browse) + Table itself accepts drops
+- Table Column 0: Header Checkbox (Select/Unselect All) + Individual Row Checkboxes synced with high-visibility row highlight
+- Clean 2-Row Top Control Card for Profile, Output Location (Auto Subfolder / Custom Folder / Overwrite), and Category Filters
+- Rich Right-Click Context Menu & On-Demand Preview (Space / Double-Click) with Prev/Next navigation
 """
 import os
 import subprocess
@@ -19,15 +16,19 @@ import webbrowser
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from PySide6.QtCore import QPoint, QSize, Qt, Signal
+from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
 from PySide6.QtGui import (
     QAction,
     QColor,
     QDragEnterEvent,
     QDropEvent,
     QKeySequence,
+    QMouseEvent,
+    QPainter,
+    QPixmap,
     QShortcut,
 )
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -73,6 +74,7 @@ from ui.summary_support import SummarySupportDialog
 from ui.theme import (
     BODY_FONT_FAMILY,
     HEADING_FONT_FAMILY,
+    ICONS_DIR,
     build_stylesheet,
     fa_icon,
     load_custom_fonts,
@@ -81,56 +83,150 @@ from ui.theme import (
 logger = get_logger()
 
 
-class DropZoneFrame(QFrame):
-    """Interactive Drag & Drop Zone with FontAwesome Cloud-Arrow-Up icon & Space Grotesk heading."""
+class CheckBoxHeaderView(QHeaderView):
+    """Custom table header with an interactive 'Select All' checkbox in Column 0."""
 
-    files_dropped = Signal(list)
+    toggled = Signal(bool)
 
     def __init__(self, parent=None) -> None:
+        super().__init__(Qt.Orientation.Horizontal, parent)
+        self.is_checked = False
+        self.setSectionsClickable(True)
+
+    def set_checked(self, checked: bool) -> None:
+        if self.is_checked != checked:
+            self.is_checked = checked
+            self.viewport().update()
+
+    def _checkbox_rect(self, section_rect: QRect) -> QRect:
+        size = 18
+        x = section_rect.x() + (section_rect.width() - size) // 2
+        y = section_rect.y() + (section_rect.height() - size) // 2
+        return QRect(x, y, size, size)
+
+    def paintSection(self, painter: QPainter, rect: QRect, logicalIndex: int) -> None:
+        painter.save()
+        super().paintSection(painter, rect, logicalIndex)
+        painter.restore()
+
+        if logicalIndex == 0:
+            cb_rect = self._checkbox_rect(rect)
+            svg_name = "checkbox-checked.svg" if self.is_checked else "checkbox-unchecked-dark.svg"
+            svg_path = ICONS_DIR / svg_name
+            if svg_path.exists():
+                renderer = QSvgRenderer(str(svg_path))
+                renderer.render(painter, cb_rect)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            sec = self.logicalIndexAt(event.position().toPoint())
+            if sec == 0:
+                self.is_checked = not self.is_checked
+                self.viewport().update()
+                self.toggled.emit(self.is_checked)
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+
+class DropZoneFrame(QFrame):
+    """
+    Interactive Drag & Drop Zone (supports both Big Empty State and Compact Strip mode).
+    Left-clicking anywhere on this frame opens the Windows File Explorer dialog.
+    """
+
+    files_dropped = Signal(list)
+    clicked = Signal()
+
+    def __init__(self, compact: bool = False, parent=None) -> None:
         super().__init__(parent)
+        self.compact = compact
         self.setAcceptDrops(True)
-        self.setMinimumHeight(98)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._set_normal_style()
 
-        layout = QVBoxLayout(self)
-        layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        layout.setSpacing(4)
+        if self.compact:
+            self.setFixedHeight(52)
+            layout = QHBoxLayout(self)
+            layout.setContentsMargins(16, 6, 16, 6)
+            layout.setSpacing(10)
+            layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        top_row = QHBoxLayout()
-        top_row.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        top_row.setSpacing(10)
+            self.lbl_icon = QLabel()
+            self.lbl_icon.setPixmap(fa_icon("fa6s.cloud-arrow-up", "#10b981").pixmap(20, 20))
+            self.lbl_icon.setStyleSheet("border: none; background: transparent;")
+            layout.addWidget(self.lbl_icon)
 
-        self.lbl_icon = QLabel()
-        self.lbl_icon.setPixmap(fa_icon("fa6s.cloud-arrow-up", "#10b981").pixmap(24, 24))
-        self.lbl_icon.setStyleSheet("border: none; background: transparent;")
-        top_row.addWidget(self.lbl_icon)
+            self.lbl_title = QLabel()
+            self.lbl_title.setStyleSheet(
+                f"font-family: '{HEADING_FONT_FAMILY}'; font-size: 14px; font-weight: 700; "
+                "color: #10b981; border: none; background: transparent;"
+            )
+            layout.addWidget(self.lbl_title)
 
-        self.lbl_title = QLabel()
-        self.lbl_title.setObjectName("DropTitle")
-        self.lbl_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_title.setStyleSheet("border: none; background: transparent;")
-        top_row.addWidget(self.lbl_title)
-        layout.addLayout(top_row)
+            self.lbl_sub = QLabel()
+            self.lbl_sub.setStyleSheet(
+                f"font-family: '{BODY_FONT_FAMILY}'; font-size: 12px; color: #94a3b8; "
+                "border: none; background: transparent;"
+            )
+            layout.addWidget(self.lbl_sub)
+        else:
+            self.setMinimumHeight(220)
+            layout = QVBoxLayout(self)
+            layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            layout.setSpacing(10)
 
-        self.lbl_sub = QLabel()
-        self.lbl_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_sub.setStyleSheet(
-            f"font-family: '{BODY_FONT_FAMILY}'; font-size: 12px; color: #94a3b8; border: none; background: transparent;"
-        )
-        layout.addWidget(self.lbl_sub)
+            self.lbl_icon = QLabel()
+            self.lbl_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.lbl_icon.setPixmap(fa_icon("fa6s.cloud-arrow-up", "#10b981").pixmap(48, 48))
+            self.lbl_icon.setStyleSheet("border: none; background: transparent;")
+            layout.addWidget(self.lbl_icon)
+
+            self.lbl_title = QLabel()
+            self.lbl_title.setObjectName("DropTitle")
+            self.lbl_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.lbl_title.setStyleSheet("border: none; background: transparent;")
+            layout.addWidget(self.lbl_title)
+
+            self.lbl_sub = QLabel()
+            self.lbl_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.lbl_sub.setWordWrap(True)
+            self.lbl_sub.setStyleSheet(
+                f"font-family: '{BODY_FONT_FAMILY}'; font-size: 13px; color: #94a3b8; "
+                "border: none; background: transparent;"
+            )
+            layout.addWidget(self.lbl_sub)
+
+            self.lbl_hint = QLabel()
+            self.lbl_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.lbl_hint.setWordWrap(True)
+            self.lbl_hint.setStyleSheet(
+                f"font-family: '{BODY_FONT_FAMILY}'; font-size: 12px; color: #64748b; "
+                "border: none; background: transparent; margin-top: 4px;"
+            )
+            layout.addWidget(self.lbl_hint)
 
     def _set_normal_style(self) -> None:
+        radius = "10px" if self.compact else "14px"
         self.setStyleSheet(
-            "DropZoneFrame { border: 2px dashed #10b981; border-radius: 12px; "
-            "background-color: rgba(16, 185, 129, 0.05); }"
+            f"DropZoneFrame {{ border: 2px dashed #10b981; border-radius: {radius}; "
+            "background-color: rgba(16, 185, 129, 0.05); } "
+            f"DropZoneFrame:hover {{ border: 2px solid #34d399; background-color: rgba(16, 185, 129, 0.10); }}"
         )
 
     def _set_hover_style(self) -> None:
+        radius = "10px" if self.compact else "14px"
         self.setStyleSheet(
-            "DropZoneFrame { border: 2px solid #f59e0b; border-radius: 12px; "
-            "background-color: rgba(245, 158, 11, 0.12); }"
+            f"DropZoneFrame {{ border: 2px solid #f59e0b; border-radius: {radius}; "
+            "background-color: rgba(245, 158, 11, 0.14); }"
         )
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit()
+            event.accept()
+            return
+        super().mousePressEvent(event)
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
         if event.mimeData().hasUrls():
@@ -177,10 +273,12 @@ class SawItMainWindow(QMainWindow):
         self._row_map: Dict[int, int] = {}
         self._item_cache: Dict[int, Dict[str, Any]] = {}
         self._updating_controls = False
+        self._syncing_check_selection = False
 
         self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}")
         self.setWindowIcon(fa_icon("fa6s.seedling", "#10b981"))
         self.resize(1180, 790)
+        self.setAcceptDrops(True)
 
         # Ensure queue starts empty by default on fresh launch
         self.db.clear_queue()
@@ -201,6 +299,20 @@ class SawItMainWindow(QMainWindow):
         register_log_listener(lambda line: self.sig_log_line.emit(line))
         self.i18n.on_language_changed(self._retranslate_ui)
 
+    # Allow dropping files anywhere onto the main window as well
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dropEvent(self, event: QDropEvent) -> None:
+        urls = event.mimeData().urls()
+        paths = [u.toLocalFile() for u in urls if u.isLocalFile()]
+        if paths:
+            self._handle_added_paths(paths)
+        event.acceptProposedAction()
+
     def _build_ui(self) -> None:
         central = QWidget()
         self.setCentralWidget(central)
@@ -208,7 +320,7 @@ class SawItMainWindow(QMainWindow):
         root.setSpacing(10)
         root.setContentsMargins(18, 12, 18, 12)
 
-        # 1. Header Bar (Brand + Tagline + Hardware Badge + Theme + Live Language Switcher)
+        # 1. Header Bar (Brand + Tagline + Hardware Badge + About + Theme + Live Language Switcher)
         header = QHBoxLayout()
         header.setSpacing(10)
 
@@ -257,9 +369,9 @@ class SawItMainWindow(QMainWindow):
         hw_layout.addWidget(self.lbl_hw_badge)
         header.addWidget(self.hw_frame)
 
-        # About & Support Button
+        # Concise "Tentang" / "About" Button
         self.btn_about = QPushButton()
-        self.btn_about.setIcon(fa_icon("fa6s.heart", "#f59e0b"))
+        self.btn_about.setIcon(fa_icon("fa6s.circle-info", "#f59e0b"))
         self.btn_about.setIconSize(QSize(15, 15))
         self.btn_about.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_about.setStyleSheet(
@@ -296,26 +408,23 @@ class SawItMainWindow(QMainWindow):
 
         root.addLayout(header)
 
-        # 2. Drag & Drop Zone
-        self.drop_zone = DropZoneFrame()
-        self.drop_zone.files_dropped.connect(self._handle_added_paths)
-        root.addWidget(self.drop_zone)
-
-        # 3. Quick Controls Bar (Profile, Output Location + Custom Folder Picker, Category Filters)
+        # 2. Tidy 2-Row Top Control Card (Profile, Output Location, Custom Folder Picker, Category Filters)
         ctrl_frame = QFrame()
         ctrl_frame.setObjectName("ControlCard")
         ctrl_layout = QVBoxLayout(ctrl_frame)
-        ctrl_layout.setContentsMargins(14, 9, 14, 9)
-        ctrl_layout.setSpacing(8)
+        ctrl_layout.setContentsMargins(16, 10, 16, 10)
+        ctrl_layout.setSpacing(10)
 
+        # Row 1: Profile | Output Location | Custom Folder (if selected) | Skip Already Compressed
         row1 = QHBoxLayout()
-        row1.setSpacing(8)
+        row1.setSpacing(10)
+
         self.lbl_profile = QLabel()
         self.lbl_profile.setStyleSheet("font-weight: 600;")
         row1.addWidget(self.lbl_profile)
 
         self.cmb_profile = QComboBox()
-        self.cmb_profile.setMinimumWidth(250)
+        self.cmb_profile.setFixedWidth(250)
         profile_icons = {
             "default_public": fa_icon("fa6s.shield-halved", "#10b981"),
             "high_quality": fa_icon("fa6s.gem", "#38bdf8"),
@@ -338,41 +447,56 @@ class SawItMainWindow(QMainWindow):
         row1.addWidget(self.lbl_out_mode)
 
         self.cmb_out_mode = QComboBox()
-        self.cmb_out_mode.setMinimumWidth(245)
+        self.cmb_out_mode.setFixedWidth(250)
         self.cmb_out_mode.addItem(fa_icon("fa6s.folder-tree", "#10b981"), "", "safe_copy")
         self.cmb_out_mode.addItem(fa_icon("fa6s.folder-open", "#38bdf8"), "", "custom_folder")
         self.cmb_out_mode.addItem(fa_icon("fa6s.triangle-exclamation", "#ef4444"), "", "overwrite")
         self.cmb_out_mode.currentIndexChanged.connect(self._on_output_mode_changed)
         row1.addWidget(self.cmb_out_mode)
 
-        # Custom Output Directory Picker widgets
+        # Custom Output Directory Picker container
+        self.custom_dir_widget = QWidget()
+        self.custom_dir_widget.setStyleSheet("background: transparent;")
+        cd_layout = QHBoxLayout(self.custom_dir_widget)
+        cd_layout.setContentsMargins(0, 0, 0, 0)
+        cd_layout.setSpacing(6)
+
         self.txt_custom_out = QLineEdit()
         self.txt_custom_out.setReadOnly(True)
-        self.txt_custom_out.setMinimumWidth(190)
+        self.txt_custom_out.setMinimumWidth(160)
         self.txt_custom_out.setText(str(self.config.get("custom_output_dir", "")))
-        row1.addWidget(self.txt_custom_out, stretch=1)
+        cd_layout.addWidget(self.txt_custom_out, stretch=1)
 
         self.btn_browse_out = QPushButton()
         self.btn_browse_out.setIcon(fa_icon("fa6s.folder-plus", "#38bdf8"))
         self.btn_browse_out.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_browse_out.clicked.connect(self._browse_custom_output_dir)
-        row1.addWidget(self.btn_browse_out)
+        cd_layout.addWidget(self.btn_browse_out)
 
         self.btn_open_out = QPushButton()
         self.btn_open_out.setIcon(fa_icon("fa6s.arrow-up-right-from-square", "#10b981"))
         self.btn_open_out.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_open_out.clicked.connect(self._open_configured_output_dir)
-        row1.addWidget(self.btn_open_out)
+        cd_layout.addWidget(self.btn_open_out)
 
+        row1.addWidget(self.custom_dir_widget, stretch=1)
         row1.addStretch()
+
         self.chk_skip_comp = QCheckBox()
         self.chk_skip_comp.setChecked(bool(self.config.get("skip_already_compressed", True)))
         self.chk_skip_comp.stateChanged.connect(self._on_filter_changed)
         row1.addWidget(self.chk_skip_comp)
         ctrl_layout.addLayout(row1)
 
+        # Thin Divider between Row 1 and Row 2
+        ctrl_div = QFrame()
+        ctrl_div.setObjectName("CardDivider")
+        ctrl_div.setFrameShape(QFrame.Shape.HLine)
+        ctrl_layout.addWidget(ctrl_div)
+
+        # Row 2: Active Category Checkboxes | Minimum File Size Filter
         row2 = QHBoxLayout()
-        row2.setSpacing(12)
+        row2.setSpacing(14)
         self.lbl_cats = QLabel()
         self.lbl_cats.setStyleSheet("font-weight: 600;")
         row2.addWidget(self.lbl_cats)
@@ -409,7 +533,7 @@ class SawItMainWindow(QMainWindow):
         row2.addWidget(self.lbl_min_size)
 
         self.spn_min_kb = QSpinBox()
-        self.spn_min_kb.setFixedWidth(100)
+        self.spn_min_kb.setFixedWidth(105)
         self.spn_min_kb.setRange(0, 102400)
         self.spn_min_kb.setSuffix(" KB")
         self.spn_min_kb.setValue(int(self.config.get("min_file_size_kb", 0)))
@@ -419,17 +543,17 @@ class SawItMainWindow(QMainWindow):
         ctrl_layout.addLayout(row2)
         root.addWidget(ctrl_frame)
 
-        # 4. Tabs: Queue Table | Advanced Settings | Live Logs
+        # 3. Tabs: Queue Table (with Option 1 Unified Drag & Drop) | Advanced Settings | Live Logs
         self.tabs = QTabWidget()
 
         # Tab 1: Queue
         queue_tab = QWidget()
         q_layout = QVBoxLayout(queue_tab)
         q_layout.setContentsMargins(12, 10, 12, 10)
-        q_layout.setSpacing(8)
+        q_layout.setSpacing(10)
 
         q_toolbar = QHBoxLayout()
-        q_toolbar.setSpacing(6)
+        q_toolbar.setSpacing(8)
 
         self.btn_add_files = QPushButton()
         self.btn_add_files.setIcon(fa_icon("fa6s.file-circle-plus", "#10b981"))
@@ -445,15 +569,8 @@ class SawItMainWindow(QMainWindow):
         self.btn_add_folder.clicked.connect(self._browse_folder)
         q_toolbar.addWidget(self.btn_add_folder)
 
-        self.btn_select_all = QPushButton()
-        self.btn_select_all.setIcon(fa_icon("fa6s.check-double", "#38bdf8"))
-        self.btn_select_all.setIconSize(QSize(14, 14))
-        self.btn_select_all.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_select_all.clicked.connect(self._select_all_rows)
-        q_toolbar.addWidget(self.btn_select_all)
-
         self.btn_remove_sel = QPushButton()
-        self.btn_remove_sel.setIcon(fa_icon("fa6s.minus", "#f87171"))
+        self.btn_remove_sel.setIcon(fa_icon("fa6s.user-minus", "#f87171"))
         self.btn_remove_sel.setIconSize(QSize(14, 14))
         self.btn_remove_sel.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_remove_sel.clicked.connect(self._remove_selected_rows)
@@ -468,7 +585,7 @@ class SawItMainWindow(QMainWindow):
 
         self.lbl_sel_count = QLabel()
         self.lbl_sel_count.setStyleSheet(
-            f"font-family: '{BODY_FONT_FAMILY}'; font-size: 12px; color: #94a3b8; font-weight: 600; padding-left: 6px;"
+            f"font-family: '{HEADING_FONT_FAMILY}'; font-size: 12px; color: #34d399; font-weight: 700; padding-left: 8px;"
         )
         q_toolbar.addWidget(self.lbl_sel_count)
 
@@ -503,60 +620,53 @@ class SawItMainWindow(QMainWindow):
 
         q_layout.addLayout(q_toolbar)
 
-        # Stacked Widget: Page 0 = Empty Queue Hint Placeholder, Page 1 = Active Queue Table
+        # Option 1 Stacked Queue View:
+        # Page 0 (Empty Queue): Large interactive Drop Zone (Drag & Drop or Left-Click to open Explorer)
+        # Page 1 (Has Files): Compact interactive Drop Strip + 7-Column Queue Table with Header Checkbox
         self.queue_stack = QStackedWidget()
 
-        self.empty_placeholder = QFrame()
-        self.empty_placeholder.setStyleSheet(
-            "QFrame { border: 1px dashed rgba(148, 163, 184, 0.35); border-radius: 10px; "
-            "background-color: rgba(15, 23, 42, 0.25); }"
-        )
-        ep_layout = QVBoxLayout(self.empty_placeholder)
-        ep_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        ep_layout.setSpacing(8)
+        self.empty_drop_zone = DropZoneFrame(compact=False)
+        self.empty_drop_zone.files_dropped.connect(self._handle_added_paths)
+        self.empty_drop_zone.clicked.connect(self._browse_files)
+        self.queue_stack.addWidget(self.empty_drop_zone)
 
-        self.lbl_empty_icon = QLabel()
-        self.lbl_empty_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_empty_icon.setPixmap(fa_icon("fa6s.layer-group", "#64748b").pixmap(36, 36))
-        self.lbl_empty_icon.setStyleSheet("border: none; background: transparent;")
-        ep_layout.addWidget(self.lbl_empty_icon)
+        active_queue_page = QWidget()
+        aq_layout = QVBoxLayout(active_queue_page)
+        aq_layout.setContentsMargins(0, 0, 0, 0)
+        aq_layout.setSpacing(8)
 
-        self.lbl_empty_title = QLabel()
-        self.lbl_empty_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_empty_title.setStyleSheet(
-            f"font-family: '{HEADING_FONT_FAMILY}'; font-size: 16px; font-weight: 700; "
-            "color: #94a3b8; border: none; background: transparent;"
-        )
-        ep_layout.addWidget(self.lbl_empty_title)
+        self.compact_drop_strip = DropZoneFrame(compact=True)
+        self.compact_drop_strip.files_dropped.connect(self._handle_added_paths)
+        self.compact_drop_strip.clicked.connect(self._browse_files)
+        aq_layout.addWidget(self.compact_drop_strip)
 
-        self.lbl_empty_hint = QLabel()
-        self.lbl_empty_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_empty_hint.setWordWrap(True)
-        self.lbl_empty_hint.setStyleSheet(
-            f"font-family: '{BODY_FONT_FAMILY}'; font-size: 13px; color: #64748b; "
-            "border: none; background: transparent; max-width: 520px;"
-        )
-        ep_layout.addWidget(self.lbl_empty_hint)
-        self.queue_stack.addWidget(self.empty_placeholder)
+        # 7 Columns: [0: Checkbox, 1: File Name, 2: Category, 3: Original Size, 4: New Size, 5: Saved, 6: Status]
+        self.table = QTableWidget(0, 7)
+        self.header_view = CheckBoxHeaderView(self.table)
+        self.header_view.toggled.connect(self._on_header_checkbox_toggled)
+        self.table.setHorizontalHeader(self.header_view)
 
-        self.table = QTableWidget(0, 6)
         self.table.setAlternatingRowColors(True)
         self.table.setShowGrid(False)
-        self.table.verticalHeader().setDefaultSectionSize(34)
-        self.table.verticalHeader().setVisible(True)
+        self.table.verticalHeader().setDefaultSectionSize(36)
+        self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._show_table_context_menu)
-        self.table.itemSelectionChanged.connect(self._update_selection_label)
+        self.table.itemSelectionChanged.connect(self._on_table_selection_changed)
+        self.table.itemChanged.connect(self._on_table_item_check_changed)
         self.table.cellDoubleClicked.connect(lambda r, _c: self._preview_row(r))
 
-        header_view = self.table.horizontalHeader()
-        header_view.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for col_idx in range(1, 6):
-            header_view.setSectionResizeMode(col_idx, QHeaderView.ResizeMode.ResizeToContents)
-        self.queue_stack.addWidget(self.table)
+        self.header_view.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
+        self.table.setColumnWidth(0, 42)
+        self.header_view.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        for col_idx in range(2, 7):
+            self.header_view.setSectionResizeMode(col_idx, QHeaderView.ResizeMode.ResizeToContents)
+
+        aq_layout.addWidget(self.table, stretch=1)
+        self.queue_stack.addWidget(active_queue_page)
 
         q_layout.addWidget(self.queue_stack, stretch=1)
 
@@ -586,7 +696,7 @@ class SawItMainWindow(QMainWindow):
 
         root.addWidget(self.tabs, stretch=1)
 
-        # 5. Footer Status Bar (Lifetime Space Saved Counter + Session Stats + Smart Locale Support Button)
+        # 4. Footer Status Bar (Lifetime Space Saved Counter + Session Stats + Smart Locale Support Button)
         footer = QHBoxLayout()
         footer.setSpacing(12)
 
@@ -684,8 +794,13 @@ class SawItMainWindow(QMainWindow):
         self.btn_theme.setText(t("btn_theme_toggle"))
         self.lbl_lang.setText(t("lbl_language"))
 
-        self.drop_zone.lbl_title.setText(t("drop_title"))
-        self.drop_zone.lbl_sub.setText(t("drop_subtitle"))
+        # Both empty big drop zone & active compact drop strip
+        self.empty_drop_zone.lbl_title.setText(t("drop_title"))
+        self.empty_drop_zone.lbl_sub.setText(t("drop_subtitle"))
+        self.empty_drop_zone.lbl_hint.setText(t("empty_queue_hint"))
+
+        self.compact_drop_strip.lbl_title.setText(t("drop_title"))
+        self.compact_drop_strip.lbl_sub.setText("")
 
         self.lbl_profile.setText(t("lbl_profile"))
         for i, p_key in enumerate(PROFILES.keys()):
@@ -716,18 +831,15 @@ class SawItMainWindow(QMainWindow):
 
         self.btn_add_files.setText(t("btn_add_files"))
         self.btn_add_folder.setText(t("btn_add_folder"))
-        self.btn_select_all.setText(t("btn_select_all"))
         self.btn_remove_sel.setText(t("btn_remove_selected"))
         self.btn_clear_queue.setText(t("btn_clear_queue"))
         self.btn_start.setText(t("btn_start"))
         self.btn_pause.setText(t("btn_resume") if self._is_paused else t("btn_pause"))
         self.btn_cancel.setText(t("btn_cancel"))
 
-        self.lbl_empty_title.setText(t("empty_queue_title"))
-        self.lbl_empty_hint.setText(t("empty_queue_hint"))
-
         self.table.setHorizontalHeaderLabels(
             [
+                "",
                 t("col_file"),
                 t("col_category"),
                 t("col_orig_size"),
@@ -772,9 +884,7 @@ class SawItMainWindow(QMainWindow):
         is_overwrite = mode == "overwrite"
         is_custom = mode == "custom_folder"
 
-        self.txt_custom_out.setVisible(is_custom)
-        self.btn_browse_out.setVisible(is_custom)
-        self.btn_open_out.setVisible(is_custom)
+        self.custom_dir_widget.setVisible(is_custom)
 
         if is_overwrite:
             self.cmb_out_mode.setStyleSheet(
@@ -834,13 +944,70 @@ class SawItMainWindow(QMainWindow):
         self.progress_bar.setValue(0)
         self.lbl_session.setText("")
 
-    # ================= SELECTION & CONTEXT MENU ACTIONS =================
+    # ================= HEADER CHECKBOX, PER-ROW CHECKBOX & SELECTION SYNC =================
+
+    def _on_header_checkbox_toggled(self, checked: bool) -> None:
+        """When the user clicks the checkbox in Column 0 Header, select/unselect all rows."""
+        self._syncing_check_selection = True
+        try:
+            state = Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked
+            for r in range(self.table.rowCount()):
+                cb_item = self.table.item(r, 0)
+                if cb_item is not None:
+                    cb_item.setCheckState(state)
+            if checked:
+                self.table.selectAll()
+            else:
+                self.table.clearSelection()
+        finally:
+            self._syncing_check_selection = False
+        self._update_selection_label()
+
+    def _on_table_item_check_changed(self, item: QTableWidgetItem) -> None:
+        """When a row's Column 0 checkbox is clicked, sync that row's selection state."""
+        if self._syncing_check_selection or item.column() != 0:
+            return
+        self._syncing_check_selection = True
+        try:
+            row = item.row()
+            is_checked = item.checkState() == Qt.CheckState.Checked
+            for c in range(self.table.columnCount()):
+                cell = self.table.item(row, c)
+                if cell is not None:
+                    cell.setSelected(is_checked)
+        finally:
+            self._syncing_check_selection = False
+        self._update_selection_label()
+
+    def _on_table_selection_changed(self) -> None:
+        """When the user clicks/drags rows in the table, sync Column 0 checkboxes to match."""
+        if self._syncing_check_selection:
+            return
+        self._syncing_check_selection = True
+        try:
+            sel_rows = {idx.row() for idx in self.table.selectionModel().selectedRows()}
+            for r in range(self.table.rowCount()):
+                cb_item = self.table.item(r, 0)
+                if cb_item is not None:
+                    cb_item.setCheckState(
+                        Qt.CheckState.Checked if r in sel_rows else Qt.CheckState.Unchecked
+                    )
+        finally:
+            self._syncing_check_selection = False
+        self._update_selection_label()
 
     def _selected_rows_and_ids(self) -> tuple[List[int], List[int]]:
-        sel_rows = sorted({idx.row() for idx in self.table.selectionModel().selectedRows()})
+        """Collect rows that are either selected or checked in Column 0."""
+        sel_rows_set = {idx.row() for idx in self.table.selectionModel().selectedRows()}
+        for r in range(self.table.rowCount()):
+            cb_item = self.table.item(r, 0)
+            if cb_item is not None and cb_item.checkState() == Qt.CheckState.Checked:
+                sel_rows_set.add(r)
+
+        sel_rows = sorted(sel_rows_set)
         sel_ids: List[int] = []
         for r in sel_rows:
-            it = self.table.item(r, 0)
+            it = self.table.item(r, 1)
             if it is not None:
                 item_id = it.data(Qt.ItemDataRole.UserRole)
                 if item_id is not None:
@@ -852,15 +1019,18 @@ class SawItMainWindow(QMainWindow):
         sel_rows, _ = self._selected_rows_and_ids()
         if total == 0:
             self.lbl_sel_count.setText("")
+            self.header_view.set_checked(False)
         else:
             self.lbl_sel_count.setText(
                 self.i18n.t("lbl_selected_count", selected=len(sel_rows), total=total)
             )
+            self.header_view.set_checked(len(sel_rows) == total and total > 0)
         self.btn_remove_sel.setEnabled(len(sel_rows) > 0)
 
     def _select_all_rows(self) -> None:
         if self.table.rowCount() > 0:
-            self.table.selectAll()
+            self.header_view.set_checked(True)
+            self._on_header_checkbox_toggled(True)
 
     def _remove_selected_rows(self) -> None:
         _, sel_ids = self._selected_rows_and_ids()
@@ -882,7 +1052,7 @@ class SawItMainWindow(QMainWindow):
             self._preview_row(sel_rows[0])
 
     def _preview_row(self, row_idx: int) -> None:
-        it = self.table.item(row_idx, 0)
+        it = self.table.item(row_idx, 1)
         if it is None:
             return
         clicked_id = int(it.data(Qt.ItemDataRole.UserRole))
@@ -891,7 +1061,6 @@ class SawItMainWindow(QMainWindow):
             return
 
         clicked_item = next((x for x in all_items if x["id"] == clicked_id), all_items[0])
-        # If clicked item is photo or video, allow Prev/Next across all photo & video items in the queue
         if clicked_item.get("category") in ("photo", "video"):
             nav_list = [x for x in all_items if x.get("category") in ("photo", "video")]
         else:
@@ -987,7 +1156,6 @@ class SawItMainWindow(QMainWindow):
     def _compress_selected_only(self, sel_ids: List[int]) -> None:
         if not sel_ids:
             return
-        # Ensure selected items are in PENDING state before starting
         self.db.reset_items_to_pending(sel_ids)
         self._refresh_table_from_db()
         self._start_batch(only_ids=sel_ids)
@@ -1022,16 +1190,20 @@ class SawItMainWindow(QMainWindow):
         return mapping.get(cat.lower(), "fa6s.file")
 
     def _refresh_table_from_db(self) -> None:
-        items = self.db.get_all_queue_items()
-        self.table.setRowCount(len(items))
-        self._row_map.clear()
-        self._item_cache.clear()
-        for row_idx, item in enumerate(items):
-            item_id = int(item["id"])
-            self._row_map[item_id] = row_idx
-            self._item_cache[item_id] = item
-            self._populate_row(row_idx, item)
-        self.queue_stack.setCurrentIndex(1 if len(items) > 0 else 0)
+        self._syncing_check_selection = True
+        try:
+            items = self.db.get_all_queue_items()
+            self.table.setRowCount(len(items))
+            self._row_map.clear()
+            self._item_cache.clear()
+            for row_idx, item in enumerate(items):
+                item_id = int(item["id"])
+                self._row_map[item_id] = row_idx
+                self._item_cache[item_id] = item
+                self._populate_row(row_idx, item)
+            self.queue_stack.setCurrentIndex(1 if len(items) > 0 else 0)
+        finally:
+            self._syncing_check_selection = False
         self._update_selection_label()
 
     def _populate_row(self, row_idx: int, item: Dict[str, Any]) -> None:
@@ -1043,15 +1215,27 @@ class SawItMainWindow(QMainWindow):
         status = item.get("status", "PENDING")
         cat = item.get("category", "")
 
+        # Column 0: Row Checkbox
+        existing_cb = self.table.item(row_idx, 0)
+        prev_state = existing_cb.checkState() if existing_cb is not None else Qt.CheckState.Unchecked
+        cb_item = QTableWidgetItem()
+        cb_item.setFlags(
+            Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable
+        )
+        cb_item.setCheckState(prev_state)
+        self.table.setItem(row_idx, 0, cb_item)
+
+        # Column 1: File Name + Category Icon
         file_item = QTableWidgetItem(item.get("file_name", ""))
         file_item.setData(Qt.ItemDataRole.UserRole, item_id)
         file_item.setIcon(fa_icon(self._category_icon(cat), "#10b981"))
-        self.table.setItem(row_idx, 0, file_item)
+        self.table.setItem(row_idx, 1, file_item)
 
-        self.table.setItem(row_idx, 1, QTableWidgetItem(cat.upper()))
-        self.table.setItem(row_idx, 2, QTableWidgetItem(format_bytes(orig_sz)))
+        # Column 2..6: Category, Original Size, New Size, Saved, Status
+        self.table.setItem(row_idx, 2, QTableWidgetItem(cat.upper()))
+        self.table.setItem(row_idx, 3, QTableWidgetItem(format_bytes(orig_sz)))
         self.table.setItem(
-            row_idx, 3, QTableWidgetItem(format_bytes(new_sz) if new_sz > 0 else "—")
+            row_idx, 4, QTableWidgetItem(format_bytes(new_sz) if new_sz > 0 else "—")
         )
 
         if saved_sz > 0 and orig_sz > 0:
@@ -1059,13 +1243,13 @@ class SawItMainWindow(QMainWindow):
             saved_str = f"{format_bytes(saved_sz)} (-{pct:.1f}%)"
         else:
             saved_str = "—"
-        self.table.setItem(row_idx, 4, QTableWidgetItem(saved_str))
+        self.table.setItem(row_idx, 5, QTableWidgetItem(saved_str))
 
         st_label, color_hex, st_icon = self._status_text_color_icon(status, item.get("message", ""))
         st_item = QTableWidgetItem(st_label)
         st_item.setIcon(fa_icon(st_icon, color_hex))
         st_item.setForeground(QColor(color_hex))
-        self.table.setItem(row_idx, 5, st_item)
+        self.table.setItem(row_idx, 6, st_item)
 
     def _start_batch(self, only_ids: Optional[List[int]] = None) -> None:
         pending = self.db.get_pending_items()
@@ -1084,7 +1268,6 @@ class SawItMainWindow(QMainWindow):
                 if not self.txt_custom_out.text().strip():
                     return
 
-        # If In-Place Overwrite mode is active, enforce strict localized confirmation modal
         if self.config.get("output_mode") == "overwrite":
             dlg = OverwriteConfirmDialog(self.i18n, self)
             if dlg.exec() != OverwriteConfirmDialog.DialogCode.Accepted:
@@ -1131,7 +1314,11 @@ class SawItMainWindow(QMainWindow):
     def _on_worker_item_updated(self, item: Dict[str, Any]) -> None:
         row_idx = self._row_map.get(int(item["id"]))
         if row_idx is not None:
-            self._populate_row(row_idx, item)
+            self._syncing_check_selection = True
+            try:
+                self._populate_row(row_idx, item)
+            finally:
+                self._syncing_check_selection = False
         self._update_lifetime_footer()
 
     def _on_worker_progress(self, current: int, total: int) -> None:

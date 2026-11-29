@@ -358,7 +358,7 @@ QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{
     height: 10px;
 }}
 
-/* ================= CHECKBOX ================= */
+/* ================= CHECKBOX & TABLE INDICATORS ================= */
 QCheckBox {{
     font-family: '{BODY_FONT_FAMILY}', 'Segoe UI', sans-serif;
     font-size: 13px;
@@ -368,17 +368,17 @@ QCheckBox {{
     background: transparent;
     padding: 2px 4px;
 }}
-QCheckBox::indicator {{
+QCheckBox::indicator, QTableWidget::indicator {{
     width: 18px;
     height: 18px;
 }}
-QCheckBox::indicator:unchecked {{
+QCheckBox::indicator:unchecked, QTableWidget::indicator:unchecked {{
     image: url({chk_unchecked});
 }}
-QCheckBox::indicator:unchecked:hover {{
+QCheckBox::indicator:unchecked:hover, QTableWidget::indicator:unchecked:hover {{
     image: url({chk_hover});
 }}
-QCheckBox::indicator:checked {{
+QCheckBox::indicator:checked, QTableWidget::indicator:checked {{
     image: url({chk_checked});
 }}
 
@@ -429,13 +429,23 @@ QTableWidget {{
     gridline-color: {border_subtle};
     border: 1px solid {border_col};
     border-radius: 8px;
-    selection-background-color: {sel_bg};
+    selection-background-color: rgba(16, 185, 129, 0.28);
     selection-color: {text_main};
     outline: 0;
 }}
 QTableWidget::item {{
     padding: 6px 10px;
     border-bottom: 1px solid {border_subtle};
+}}
+QTableWidget::item:hover {{
+    background-color: rgba(16, 185, 129, 0.12);
+}}
+QTableWidget::item:selected {{
+    background-color: rgba(16, 185, 129, 0.30);
+    color: {text_main};
+    font-weight: 600;
+    border-top: 1px solid #10b981;
+    border-bottom: 1px solid #10b981;
 }}
 QHeaderView::section {{
     font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;

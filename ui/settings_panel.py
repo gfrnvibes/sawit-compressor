@@ -4,7 +4,7 @@ Compact 3-Column Symmetrical Layout:
 - Column 1: Video (Codec, CQ/CRF, Encoder Preset, Max Resolution 8K/4K/2K/1080p/720p/480p, Max FPS, Audio, Force MP4)
 - Column 2: Photo & Images (Mode, Quality %, Target Min/Max MB, Auto HEIC->JPG, Smart PNG Quantization)
 - Column 3: Documents, Audio & GIF (PDF DPI Preset, Office Media Quality %, Audio Bitrate kbps, GIF Max Width px)
-Every setting uses a concise label paired with an interactive (?) Tooltip Badge.
+Every input (Select / QComboBox and Number / QSpinBox / QDoubleSpinBox) in a card has identical width and alignment.
 """
 from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtGui import QCursor
@@ -30,14 +30,15 @@ from ui.theme import HEADING_FONT_FAMILY, fa_icon
 
 
 class InfoLabel(QWidget):
-    """Concise form label paired with a (?) hover/click tooltip badge."""
+    """Concise form label paired with a (?) hover/click tooltip badge and uniform width."""
 
-    def __init__(self, parent=None) -> None:
+    def __init__(self, min_width: int = 165, parent=None) -> None:
         super().__init__(parent)
+        self.setMinimumWidth(min_width)
         self.setStyleSheet("background: transparent;")
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(5)
+        layout.setContentsMargins(0, 0, 4, 0)
+        layout.setSpacing(6)
 
         self.lbl_text = QLabel()
         self.lbl_text.setStyleSheet("font-weight: 500; background: transparent;")
@@ -71,16 +72,23 @@ class InfoLabel(QWidget):
             QToolTip.showText(QCursor.pos() + QPoint(10, 10), self._tooltip_str, self.btn_tip)
 
 
+def _make_uniform_input(widget: QWidget) -> QWidget:
+    """Ensure every QComboBox, QSpinBox, and QDoubleSpinBox expands to identical full column width."""
+    widget.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+    widget.setMinimumWidth(170)
+    return widget
+
+
 class SettingsCard(QFrame):
     """Compact modern card container with an icon + Space Grotesk header and divider line."""
 
     def __init__(self, icon_name: str, icon_color: str = "#10b981", parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("SettingsCard")
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
 
         self.root_layout = QVBoxLayout(self)
-        self.root_layout.setContentsMargins(14, 12, 14, 14)
+        self.root_layout.setContentsMargins(16, 14, 16, 16)
         self.root_layout.setSpacing(10)
 
         # Compact Header Row
@@ -104,22 +112,21 @@ class SettingsCard(QFrame):
         divider.setFrameShape(QFrame.Shape.HLine)
         self.root_layout.addWidget(divider)
 
-        # Compact Form Layout inside the card
+        # Compact Form Layout inside the card where all fields expand uniformly
         self.form_layout = QFormLayout()
-        self.form_layout.setContentsMargins(0, 2, 0, 0)
-        self.form_layout.setVerticalSpacing(9)
+        self.form_layout.setContentsMargins(0, 4, 0, 0)
+        self.form_layout.setVerticalSpacing(10)
         self.form_layout.setHorizontalSpacing(10)
-        self.form_layout.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
+        self.form_layout.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         self.form_layout.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.root_layout.addLayout(self.form_layout)
-        self.root_layout.addStretch()
 
     def setTitle(self, text: str) -> None:
         self.lbl_title.setText(text)
 
 
 class SettingsPanel(QWidget):
-    """3-Column symmetrical settings panel with tooltip badges and complete video/photo/doc controls."""
+    """3-Column symmetrical settings panel with equal-length inputs and tooltip badges."""
 
     settings_changed = Signal()
 
@@ -139,37 +146,41 @@ class SettingsPanel(QWidget):
         main_layout.setSpacing(12)
 
         cols_layout = QHBoxLayout()
-        cols_layout.setSpacing(12)
+        cols_layout.setSpacing(14)
+        cols_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
         # ================= COLUMN 1: VIDEO =================
         self.grp_video = SettingsCard("fa6s.film", "#10b981")
         v_form = self.grp_video.form_layout
 
-        self.lbl_v_codec = InfoLabel()
+        self.lbl_v_codec = InfoLabel(155)
         self.cmb_v_codec = QComboBox()
+        _make_uniform_input(self.cmb_v_codec)
         self.cmb_v_codec.addItem("H.265 / HEVC (Best Size)", "hevc")
         self.cmb_v_codec.addItem("H.264 / AVC (Universal)", "h264")
         self.cmb_v_codec.currentIndexChanged.connect(self._on_field_edited)
         v_form.addRow(self.lbl_v_codec, self.cmb_v_codec)
 
-        self.lbl_v_cq = InfoLabel()
+        self.lbl_v_cq = InfoLabel(155)
         self.spn_v_cq = QSpinBox()
-        self.spn_v_cq.setFixedWidth(95)
+        _make_uniform_input(self.spn_v_cq)
         self.spn_v_cq.setRange(18, 35)
         self.spn_v_cq.setValue(24)
         self.spn_v_cq.valueChanged.connect(self._on_field_edited)
         v_form.addRow(self.lbl_v_cq, self.spn_v_cq)
 
-        self.lbl_v_preset = InfoLabel()
+        self.lbl_v_preset = InfoLabel(155)
         self.cmb_v_preset = QComboBox()
+        _make_uniform_input(self.cmb_v_preset)
         self.cmb_v_preset.addItem("Fast (Cepat / p3)", "fast")
         self.cmb_v_preset.addItem("Balanced (Ideal / p5)", "balanced")
         self.cmb_v_preset.addItem("High Efficiency (Padat / p7)", "high_efficiency")
         self.cmb_v_preset.currentIndexChanged.connect(self._on_field_edited)
         v_form.addRow(self.lbl_v_preset, self.cmb_v_preset)
 
-        self.lbl_v_res = InfoLabel()
+        self.lbl_v_res = InfoLabel(155)
         self.cmb_v_res = QComboBox()
+        _make_uniform_input(self.cmb_v_res)
         self.cmb_v_res.addItem("Original (Asli)", "original")
         self.cmb_v_res.addItem("Max 8K UHD (7680×4320)", "8k")
         self.cmb_v_res.addItem("Max 4K UHD (3840×2160)", "4k")
@@ -180,8 +191,9 @@ class SettingsPanel(QWidget):
         self.cmb_v_res.currentIndexChanged.connect(self._on_field_edited)
         v_form.addRow(self.lbl_v_res, self.cmb_v_res)
 
-        self.lbl_v_fps = InfoLabel()
+        self.lbl_v_fps = InfoLabel(155)
         self.cmb_v_fps = QComboBox()
+        _make_uniform_input(self.cmb_v_fps)
         self.cmb_v_fps.addItem("Original FPS", "original")
         self.cmb_v_fps.addItem("Max 60 FPS", "60")
         self.cmb_v_fps.addItem("Max 30 FPS (Hemat)", "30")
@@ -189,8 +201,9 @@ class SettingsPanel(QWidget):
         self.cmb_v_fps.currentIndexChanged.connect(self._on_field_edited)
         v_form.addRow(self.lbl_v_fps, self.cmb_v_fps)
 
-        self.lbl_v_audio = InfoLabel()
+        self.lbl_v_audio = InfoLabel(155)
         self.cmb_v_audio = QComboBox()
+        _make_uniform_input(self.cmb_v_audio)
         self.cmb_v_audio.addItem("AAC 128 kbps (Ideal)", "aac_128k")
         self.cmb_v_audio.addItem("AAC 192 kbps (High)", "aac_192k")
         self.cmb_v_audio.addItem("Copy Original Audio", "copy")
@@ -202,31 +215,32 @@ class SettingsPanel(QWidget):
         self.chk_v_mp4.stateChanged.connect(self._on_field_edited)
         v_form.addRow(self.chk_v_mp4)
 
-        cols_layout.addWidget(self.grp_video, stretch=1)
+        cols_layout.addWidget(self.grp_video, stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
 
         # ================= COLUMN 2: PHOTO & IMAGES =================
         self.grp_photo = SettingsCard("fa6s.image", "#38bdf8")
         p_form = self.grp_photo.form_layout
 
-        self.lbl_p_mode = InfoLabel()
+        self.lbl_p_mode = InfoLabel(155)
         self.cmb_p_mode = QComboBox()
+        _make_uniform_input(self.cmb_p_mode)
         self.cmb_p_mode.addItem("", "quality")
         self.cmb_p_mode.addItem("", "target_range")
         self.cmb_p_mode.currentIndexChanged.connect(self._on_photo_mode_changed)
         p_form.addRow(self.lbl_p_mode, self.cmb_p_mode)
 
-        self.lbl_p_quality = InfoLabel()
+        self.lbl_p_quality = InfoLabel(155)
         self.spn_p_quality = QSpinBox()
-        self.spn_p_quality.setFixedWidth(105)
+        _make_uniform_input(self.spn_p_quality)
         self.spn_p_quality.setRange(1, 100)
         self.spn_p_quality.setSuffix(" %")
         self.spn_p_quality.setValue(80)
         self.spn_p_quality.valueChanged.connect(self._on_field_edited)
         p_form.addRow(self.lbl_p_quality, self.spn_p_quality)
 
-        self.lbl_p_min = InfoLabel()
+        self.lbl_p_min = InfoLabel(155)
         self.spn_p_min = QDoubleSpinBox()
-        self.spn_p_min.setFixedWidth(105)
+        _make_uniform_input(self.spn_p_min)
         self.spn_p_min.setRange(0.05, 50.0)
         self.spn_p_min.setSingleStep(0.1)
         self.spn_p_min.setSuffix(" MB")
@@ -234,9 +248,9 @@ class SettingsPanel(QWidget):
         self.spn_p_min.valueChanged.connect(self._on_field_edited)
         p_form.addRow(self.lbl_p_min, self.spn_p_min)
 
-        self.lbl_p_max = InfoLabel()
+        self.lbl_p_max = InfoLabel(155)
         self.spn_p_max = QDoubleSpinBox()
-        self.spn_p_max.setFixedWidth(105)
+        _make_uniform_input(self.spn_p_max)
         self.spn_p_max.setRange(0.1, 100.0)
         self.spn_p_max.setSingleStep(0.1)
         self.spn_p_max.setSuffix(" MB")
@@ -252,32 +266,33 @@ class SettingsPanel(QWidget):
         self.chk_png_quant.stateChanged.connect(self._on_field_edited)
         p_form.addRow(self.chk_png_quant)
 
-        cols_layout.addWidget(self.grp_photo, stretch=1)
+        cols_layout.addWidget(self.grp_photo, stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
 
         # ================= COLUMN 3: DOCUMENTS, AUDIO & GIF =================
         self.grp_docs = SettingsCard("fa6s.file-pdf", "#f59e0b")
         d_form = self.grp_docs.form_layout
 
-        self.lbl_pdf_preset = InfoLabel()
+        self.lbl_pdf_preset = InfoLabel(165)
         self.cmb_pdf_preset = QComboBox()
+        _make_uniform_input(self.cmb_pdf_preset)
         self.cmb_pdf_preset.addItem("", "high")
         self.cmb_pdf_preset.addItem("", "balanced")
         self.cmb_pdf_preset.addItem("", "extreme")
         self.cmb_pdf_preset.currentIndexChanged.connect(self._on_field_edited)
         d_form.addRow(self.lbl_pdf_preset, self.cmb_pdf_preset)
 
-        self.lbl_office_q = InfoLabel()
+        self.lbl_office_q = InfoLabel(165)
         self.spn_office_q = QSpinBox()
-        self.spn_office_q.setFixedWidth(105)
+        _make_uniform_input(self.spn_office_q)
         self.spn_office_q.setRange(20, 95)
         self.spn_office_q.setSuffix(" %")
         self.spn_office_q.setValue(78)
         self.spn_office_q.valueChanged.connect(self._on_field_edited)
         d_form.addRow(self.lbl_office_q, self.spn_office_q)
 
-        self.lbl_audio_br = InfoLabel()
+        self.lbl_audio_br = InfoLabel(165)
         self.spn_audio_br = QSpinBox()
-        self.spn_audio_br.setFixedWidth(115)
+        _make_uniform_input(self.spn_audio_br)
         self.spn_audio_br.setRange(64, 320)
         self.spn_audio_br.setSingleStep(32)
         self.spn_audio_br.setSuffix(" kbps")
@@ -285,9 +300,9 @@ class SettingsPanel(QWidget):
         self.spn_audio_br.valueChanged.connect(self._on_field_edited)
         d_form.addRow(self.lbl_audio_br, self.spn_audio_br)
 
-        self.lbl_gif_w = InfoLabel()
+        self.lbl_gif_w = InfoLabel(165)
         self.spn_gif_w = QSpinBox()
-        self.spn_gif_w.setFixedWidth(115)
+        _make_uniform_input(self.spn_gif_w)
         self.spn_gif_w.setRange(240, 1920)
         self.spn_gif_w.setSingleStep(80)
         self.spn_gif_w.setSuffix(" px")
@@ -295,9 +310,10 @@ class SettingsPanel(QWidget):
         self.spn_gif_w.valueChanged.connect(self._on_field_edited)
         d_form.addRow(self.lbl_gif_w, self.spn_gif_w)
 
-        cols_layout.addWidget(self.grp_docs, stretch=1)
+        cols_layout.addWidget(self.grp_docs, stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
 
-        main_layout.addLayout(cols_layout, stretch=1)
+        main_layout.addLayout(cols_layout)
+        main_layout.addStretch()
         self._retranslate_ui()
 
     def _retranslate_ui(self, *_args) -> None:
