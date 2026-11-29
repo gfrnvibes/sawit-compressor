@@ -128,12 +128,14 @@ class BatchWorker:
         on_item_updated: Optional[Callable[[Dict[str, Any]], None]] = None,
         on_progress: Optional[Callable[[int, int], None]] = None,
         on_finished: Optional[Callable[[BatchSummary], None]] = None,
+        only_item_ids: Optional[List[int]] = None,
     ) -> None:
         self.db = db
         self.settings = settings
         self.on_item_updated = on_item_updated
         self.on_progress = on_progress
         self.on_finished = on_finished
+        self.only_item_ids = set(only_item_ids) if only_item_ids else None
 
         self._pause_event = threading.Event()
         self._pause_event.set()  # Not paused by default
@@ -179,11 +181,14 @@ class BatchWorker:
         start_time = time.time()
         caps = detect_hardware()
         pending = self.db.get_pending_items()
+        if self.only_item_ids is not None:
+            pending = [it for it in pending if it["id"] in self.only_item_ids]
         summary = BatchSummary(total_files=len(pending))
 
         output_mode = str(self.settings.get("output_mode", "safe_copy")).lower()
         skip_compressed = bool(self.settings.get("skip_already_compressed", True))
         subfolder_name = str(self.settings.get("output_subfolder", "SawIt_Compressed")).strip()
+        custom_out_str = str(self.settings.get("custom_output_dir", "")).strip()
 
         for idx, item in enumerate(pending, start=1):
             self._pause_event.wait()
@@ -238,6 +243,10 @@ class BatchWorker:
             # Build final destination path
             if output_mode == "overwrite":
                 final_path = input_path.with_suffix(target_ext)
+            elif output_mode == "custom_folder" and custom_out_str:
+                out_dir = Path(custom_out_str)
+                out_dir.mkdir(parents=True, exist_ok=True)
+                final_path = out_dir / f"{input_path.stem}{target_ext}"
             else:
                 out_dir = input_path.parent / (subfolder_name or "SawIt_Compressed")
                 out_dir.mkdir(parents=True, exist_ok=True)

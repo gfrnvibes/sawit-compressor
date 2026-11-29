@@ -184,6 +184,32 @@ class DatabaseManager:
             conn.execute("DELETE FROM queue")
             conn.commit()
 
+    def remove_items_by_ids(self, item_ids: List[int]) -> None:
+        """Delete specific items from the queue by their primary key IDs."""
+        if not item_ids:
+            return
+        placeholders = ",".join("?" for _ in item_ids)
+        with self._lock, self._connect() as conn:
+            conn.execute(f"DELETE FROM queue WHERE id IN ({placeholders})", tuple(item_ids))
+            conn.commit()
+
+    def reset_items_to_pending(self, item_ids: List[int]) -> None:
+        """Reset selected items back to PENDING so they can be re-compressed."""
+        if not item_ids:
+            return
+        now = time.time()
+        placeholders = ",".join("?" for _ in item_ids)
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                f"""
+                UPDATE queue
+                SET status = 'PENDING', new_size = 0, saved_bytes = 0, message = '', updated_at = ?
+                WHERE id IN ({placeholders})
+                """,
+                (now, *item_ids),
+            )
+            conn.commit()
+
     def update_item_status(
         self,
         item_id: int,

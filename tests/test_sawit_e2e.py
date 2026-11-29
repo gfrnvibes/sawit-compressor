@@ -188,22 +188,33 @@ def verify_cli_production_profile() -> None:
 
 
 def verify_gui_smoke_test() -> None:
-    print("\n[4/6] Running PySide6 GUI Window Offscreen Smoke Test...")
+    print("\n[4/6] Running PySide6 GUI Window & Preview Dialog Offscreen Smoke Test...")
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     from PySide6.QtWidgets import QApplication
     from core.config import ConfigManager
     from ui.main_window import SawItMainWindow
+    from ui.preview_dialog import FilePreviewDialog
 
     app = QApplication.instance() or QApplication([])
     cfg = ConfigManager()
     i18n = I18nManager("id")
     db = DatabaseManager()
     win = SawItMainWindow(cfg, i18n, db)
+
+    # Enqueue sandbox items into GUI and test PreviewDialog Prev/Next navigation
+    win._handle_added_paths([str(SANDBOX_DIR)])
+    items = db.get_all_queue_items()
+    assert len(items) > 0, "GUI should have queued items from sandbox"
+    preview_dlg = FilePreviewDialog(i18n, items, current_index=0, parent=win)
+    preview_dlg.go_next()
+    preview_dlg.go_prev()
+    preview_dlg.close()
+
     # Test live language switching across all 6 languages
     for lang_code in SUPPORTED_LANGUAGES:
         i18n.set_language(lang_code)
     win.close()
-    print("  - PySide6 SawItMainWindow instantiated and switched across all 6 languages cleanly!")
+    print("  - PySide6 SawItMainWindow & FilePreviewDialog instantiated and verified across all 6 languages cleanly!")
 
 
 if __name__ == "__main__":

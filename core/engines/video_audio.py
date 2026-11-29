@@ -68,17 +68,23 @@ def compress_video(
 
     codec_pref = str(settings.get("video_codec", "hevc")).lower()
     cq = int(settings.get("video_cq", 24))
+    speed_preset = str(settings.get("video_preset", "balanced")).lower()
     max_res = str(settings.get("video_max_res", "original")).lower()
+    max_fps = str(settings.get("video_max_fps", "original")).lower()
     audio_mode = str(settings.get("video_audio_mode", "aac_128k")).lower()
     ext = output_path.suffix.lower()
 
     # WebM container requires VP9/Opus unless converted to MP4
     if ext == ".webm":
         v_args = ["-c:v", "libvpx-vp9", "-crf", str(cq), "-b:v", "0"]
-        a_args = ["-c:a", "libopus", "-b:a", "128k"]
+        a_args = ["-an"] if audio_mode == "mute" else ["-c:a", "libopus", "-b:a", "128k"]
     else:
-        v_args = build_video_encoder_args(caps, codec_pref=codec_pref, cq=cq)
-        if audio_mode == "copy":
+        v_args = build_video_encoder_args(
+            caps, codec_pref=codec_pref, cq=cq, speed_preset=speed_preset
+        )
+        if audio_mode == "mute":
+            a_args = ["-an"]
+        elif audio_mode == "copy":
             a_args = ["-c:a", "copy"]
         elif audio_mode == "aac_192k":
             a_args = ["-c:a", "aac", "-b:a", "192k"]
@@ -86,13 +92,23 @@ def compress_video(
             a_args = ["-c:a", "aac", "-b:a", "128k"]
 
     vf_filters = []
-    if max_res == "1080p":
-        vf_filters.append("scale='min(1920,iw)':-2")
-    elif max_res == "720p":
-        vf_filters.append("scale='min(1280,iw)':-2")
+    res_width_map = {
+        "8k": 7680,
+        "4k": 3840,
+        "2k": 2560,
+        "1080p": 1920,
+        "720p": 1280,
+        "480p": 854,
+    }
+    if max_res in res_width_map:
+        w_lim = res_width_map[max_res]
+        vf_filters.append(f"scale='min({w_lim},iw)':-2")
     else:
         # Ensure even dimensions for hardware encoders
         vf_filters.append("scale='trunc(iw/2)*2':'trunc(ih/2)*2'")
+
+    if max_fps in ("60", "30", "24"):
+        vf_filters.append(f"fps='min(source_fps,{max_fps})'")
 
     vf_arg = ["-vf", ",".join(vf_filters)] if vf_filters else []
     movflags = ["-movflags", "+faststart"] if ext in (".mp4", ".mov", ".m4v") else []
@@ -143,7 +159,9 @@ def compress_video(
             ffmpeg_available=True,
             ffprobe_available=True,
         )
-        cpu_v_args = build_video_encoder_args(cpu_caps, codec_pref=codec_pref, cq=cq)
+        cpu_v_args = build_video_encoder_args(
+            cpu_caps, codec_pref=codec_pref, cq=cq, speed_preset=speed_preset
+        )
         ok, msg = _run_ffmpeg(cpu_v_args)
 
     return ok, msg

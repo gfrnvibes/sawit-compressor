@@ -1,16 +1,33 @@
 """
 SawIt (Saw it) — Main PySide6 Desktop Window
-Modern UI Upgrade:
-- Heading Font: Space Grotesk (Google Fonts)
-- Body & Small Text Font: Bricolage Grotesque (Google Fonts)
-- Vector Icons: FontAwesome 6 via qtawesome
-- Refined Dropdowns (QComboBox), Slim Scrollbars, Checkboxes, SpinBoxes, and Table Cards
+Features:
+- Heading Font: Space Grotesk | Body Font: Bricolage Grotesque | Icons: FontAwesome 6
+- Output Location Selector: Auto Subfolder (SawIt_Compressed/), Custom Output Folder (Browse + Open), or In-Place Overwrite
+- Multi-Select & All-Select Queue Table with Selection Counter
+- Rich Right-Click Context Menu:
+  * Preview File (Space / Double-Click) with Prev/Next navigation for Photo/Video
+  * Compress Selected Only
+  * Reset Status to Pending
+  * Show Original File in Explorer
+  * Show Compressed Output in Explorer
+  * Select All (Ctrl+A) & Remove Selected (Delete)
 """
+import os
+import subprocess
+import sys
 import webbrowser
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QColor, QDragEnterEvent, QDropEvent
+from PySide6.QtCore import QPoint, QSize, Qt, Signal
+from PySide6.QtGui import (
+    QAction,
+    QColor,
+    QDragEnterEvent,
+    QDropEvent,
+    QKeySequence,
+    QShortcut,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -20,7 +37,9 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QProgressBar,
@@ -48,6 +67,7 @@ from core.logger import get_logger, register_log_listener
 from core.profiles import PROFILES, apply_profile_to_settings
 from core.worker import BatchSummary, BatchWorker, scan_inputs_to_queue
 from ui.confirm_dialog import OverwriteConfirmDialog
+from ui.preview_dialog import FilePreviewDialog
 from ui.settings_panel import SettingsPanel
 from ui.summary_support import SummarySupportDialog
 from ui.theme import (
@@ -69,7 +89,7 @@ class DropZoneFrame(QFrame):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setAcceptDrops(True)
-        self.setMinimumHeight(112)
+        self.setMinimumHeight(98)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._set_normal_style()
 
@@ -82,7 +102,7 @@ class DropZoneFrame(QFrame):
         top_row.setSpacing(10)
 
         self.lbl_icon = QLabel()
-        self.lbl_icon.setPixmap(fa_icon("fa6s.cloud-arrow-up", "#10b981").pixmap(26, 26))
+        self.lbl_icon.setPixmap(fa_icon("fa6s.cloud-arrow-up", "#10b981").pixmap(24, 24))
         self.lbl_icon.setStyleSheet("border: none; background: transparent;")
         top_row.addWidget(self.lbl_icon)
 
@@ -102,13 +122,13 @@ class DropZoneFrame(QFrame):
 
     def _set_normal_style(self) -> None:
         self.setStyleSheet(
-            "DropZoneFrame { border: 2px dashed #10b981; border-radius: 14px; "
+            "DropZoneFrame { border: 2px dashed #10b981; border-radius: 12px; "
             "background-color: rgba(16, 185, 129, 0.05); }"
         )
 
     def _set_hover_style(self) -> None:
         self.setStyleSheet(
-            "DropZoneFrame { border: 2px solid #f59e0b; border-radius: 14px; "
+            "DropZoneFrame { border: 2px solid #f59e0b; border-radius: 12px; "
             "background-color: rgba(245, 158, 11, 0.12); }"
         )
 
@@ -155,16 +175,18 @@ class SawItMainWindow(QMainWindow):
         self.worker: Optional[BatchWorker] = None
         self._is_paused = False
         self._row_map: Dict[int, int] = {}
+        self._item_cache: Dict[int, Dict[str, Any]] = {}
         self._updating_controls = False
 
         self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}")
         self.setWindowIcon(fa_icon("fa6s.seedling", "#10b981"))
-        self.resize(1160, 780)
+        self.resize(1180, 790)
 
         # Ensure queue starts empty by default on fresh launch
         self.db.clear_queue()
 
         self._build_ui()
+        self._setup_shortcuts()
         self._apply_theme()
         self._retranslate_ui()
         self._refresh_table_from_db()
@@ -183,8 +205,8 @@ class SawItMainWindow(QMainWindow):
         central = QWidget()
         self.setCentralWidget(central)
         root = QVBoxLayout(central)
-        root.setSpacing(12)
-        root.setContentsMargins(18, 14, 18, 14)
+        root.setSpacing(10)
+        root.setContentsMargins(18, 12, 18, 12)
 
         # 1. Header Bar (Brand + Tagline + Hardware Badge + Theme + Live Language Switcher)
         header = QHBoxLayout()
@@ -256,7 +278,7 @@ class SawItMainWindow(QMainWindow):
         self.btn_theme.clicked.connect(self._toggle_theme)
         header.addWidget(self.btn_theme)
 
-        # Language Selector with FontAwesome Globe Icon
+        # Language Selector
         self.lbl_lang = QLabel()
         self.lbl_lang.setStyleSheet("font-weight: 600;")
         header.addWidget(self.lbl_lang)
@@ -279,21 +301,21 @@ class SawItMainWindow(QMainWindow):
         self.drop_zone.files_dropped.connect(self._handle_added_paths)
         root.addWidget(self.drop_zone)
 
-        # 3. Quick Controls Bar (Profile, Output Mode, Category Filters)
+        # 3. Quick Controls Bar (Profile, Output Location + Custom Folder Picker, Category Filters)
         ctrl_frame = QFrame()
         ctrl_frame.setObjectName("ControlCard")
         ctrl_layout = QVBoxLayout(ctrl_frame)
-        ctrl_layout.setContentsMargins(14, 10, 14, 10)
-        ctrl_layout.setSpacing(10)
+        ctrl_layout.setContentsMargins(14, 9, 14, 9)
+        ctrl_layout.setSpacing(8)
 
         row1 = QHBoxLayout()
-        row1.setSpacing(10)
+        row1.setSpacing(8)
         self.lbl_profile = QLabel()
         self.lbl_profile.setStyleSheet("font-weight: 600;")
         row1.addWidget(self.lbl_profile)
 
         self.cmb_profile = QComboBox()
-        self.cmb_profile.setMinimumWidth(285)
+        self.cmb_profile.setMinimumWidth(250)
         profile_icons = {
             "default_public": fa_icon("fa6s.shield-halved", "#10b981"),
             "high_quality": fa_icon("fa6s.gem", "#38bdf8"),
@@ -310,17 +332,37 @@ class SawItMainWindow(QMainWindow):
         self.cmb_profile.currentIndexChanged.connect(self._on_profile_changed)
         row1.addWidget(self.cmb_profile)
 
-        row1.addSpacing(12)
+        row1.addSpacing(8)
         self.lbl_out_mode = QLabel()
         self.lbl_out_mode.setStyleSheet("font-weight: 600;")
         row1.addWidget(self.lbl_out_mode)
 
         self.cmb_out_mode = QComboBox()
-        self.cmb_out_mode.setMinimumWidth(285)
-        self.cmb_out_mode.addItem(fa_icon("fa6s.copy", "#10b981"), "", "safe_copy")
+        self.cmb_out_mode.setMinimumWidth(245)
+        self.cmb_out_mode.addItem(fa_icon("fa6s.folder-tree", "#10b981"), "", "safe_copy")
+        self.cmb_out_mode.addItem(fa_icon("fa6s.folder-open", "#38bdf8"), "", "custom_folder")
         self.cmb_out_mode.addItem(fa_icon("fa6s.triangle-exclamation", "#ef4444"), "", "overwrite")
         self.cmb_out_mode.currentIndexChanged.connect(self._on_output_mode_changed)
         row1.addWidget(self.cmb_out_mode)
+
+        # Custom Output Directory Picker widgets
+        self.txt_custom_out = QLineEdit()
+        self.txt_custom_out.setReadOnly(True)
+        self.txt_custom_out.setMinimumWidth(190)
+        self.txt_custom_out.setText(str(self.config.get("custom_output_dir", "")))
+        row1.addWidget(self.txt_custom_out, stretch=1)
+
+        self.btn_browse_out = QPushButton()
+        self.btn_browse_out.setIcon(fa_icon("fa6s.folder-plus", "#38bdf8"))
+        self.btn_browse_out.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_browse_out.clicked.connect(self._browse_custom_output_dir)
+        row1.addWidget(self.btn_browse_out)
+
+        self.btn_open_out = QPushButton()
+        self.btn_open_out.setIcon(fa_icon("fa6s.arrow-up-right-from-square", "#10b981"))
+        self.btn_open_out.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_open_out.clicked.connect(self._open_configured_output_dir)
+        row1.addWidget(self.btn_open_out)
 
         row1.addStretch()
         self.chk_skip_comp = QCheckBox()
@@ -367,7 +409,7 @@ class SawItMainWindow(QMainWindow):
         row2.addWidget(self.lbl_min_size)
 
         self.spn_min_kb = QSpinBox()
-        self.spn_min_kb.setMinimumWidth(105)
+        self.spn_min_kb.setFixedWidth(100)
         self.spn_min_kb.setRange(0, 102400)
         self.spn_min_kb.setSuffix(" KB")
         self.spn_min_kb.setValue(int(self.config.get("min_file_size_kb", 0)))
@@ -383,11 +425,11 @@ class SawItMainWindow(QMainWindow):
         # Tab 1: Queue
         queue_tab = QWidget()
         q_layout = QVBoxLayout(queue_tab)
-        q_layout.setContentsMargins(12, 12, 12, 12)
-        q_layout.setSpacing(10)
+        q_layout.setContentsMargins(12, 10, 12, 10)
+        q_layout.setSpacing(8)
 
         q_toolbar = QHBoxLayout()
-        q_toolbar.setSpacing(8)
+        q_toolbar.setSpacing(6)
 
         self.btn_add_files = QPushButton()
         self.btn_add_files.setIcon(fa_icon("fa6s.file-circle-plus", "#10b981"))
@@ -403,6 +445,20 @@ class SawItMainWindow(QMainWindow):
         self.btn_add_folder.clicked.connect(self._browse_folder)
         q_toolbar.addWidget(self.btn_add_folder)
 
+        self.btn_select_all = QPushButton()
+        self.btn_select_all.setIcon(fa_icon("fa6s.check-double", "#38bdf8"))
+        self.btn_select_all.setIconSize(QSize(14, 14))
+        self.btn_select_all.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_select_all.clicked.connect(self._select_all_rows)
+        q_toolbar.addWidget(self.btn_select_all)
+
+        self.btn_remove_sel = QPushButton()
+        self.btn_remove_sel.setIcon(fa_icon("fa6s.minus", "#f87171"))
+        self.btn_remove_sel.setIconSize(QSize(14, 14))
+        self.btn_remove_sel.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_remove_sel.clicked.connect(self._remove_selected_rows)
+        q_toolbar.addWidget(self.btn_remove_sel)
+
         self.btn_clear_queue = QPushButton()
         self.btn_clear_queue.setIcon(fa_icon("fa6s.trash-can", "#ef4444"))
         self.btn_clear_queue.setIconSize(QSize(14, 14))
@@ -410,21 +466,27 @@ class SawItMainWindow(QMainWindow):
         self.btn_clear_queue.clicked.connect(self._clear_queue)
         q_toolbar.addWidget(self.btn_clear_queue)
 
+        self.lbl_sel_count = QLabel()
+        self.lbl_sel_count.setStyleSheet(
+            f"font-family: '{BODY_FONT_FAMILY}'; font-size: 12px; color: #94a3b8; font-weight: 600; padding-left: 6px;"
+        )
+        q_toolbar.addWidget(self.lbl_sel_count)
+
         q_toolbar.addStretch()
 
         self.btn_start = QPushButton()
         self.btn_start.setObjectName("PrimaryStartButton")
         self.btn_start.setIcon(fa_icon("fa6s.bolt", "#06120e"))
         self.btn_start.setIconSize(QSize(15, 15))
-        self.btn_start.setMinimumHeight(38)
+        self.btn_start.setMinimumHeight(36)
         self.btn_start.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_start.clicked.connect(self._start_batch)
+        self.btn_start.clicked.connect(lambda: self._start_batch(only_ids=None))
         q_toolbar.addWidget(self.btn_start)
 
         self.btn_pause = QPushButton()
         self.btn_pause.setIcon(fa_icon("fa6s.pause", "#f59e0b"))
         self.btn_pause.setIconSize(QSize(14, 14))
-        self.btn_pause.setMinimumHeight(38)
+        self.btn_pause.setMinimumHeight(36)
         self.btn_pause.setEnabled(False)
         self.btn_pause.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_pause.clicked.connect(self._toggle_pause)
@@ -433,7 +495,7 @@ class SawItMainWindow(QMainWindow):
         self.btn_cancel = QPushButton()
         self.btn_cancel.setIcon(fa_icon("fa6s.stop", "#ef4444"))
         self.btn_cancel.setIconSize(QSize(14, 14))
-        self.btn_cancel.setMinimumHeight(38)
+        self.btn_cancel.setMinimumHeight(36)
         self.btn_cancel.setEnabled(False)
         self.btn_cancel.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_cancel.clicked.connect(self._cancel_batch)
@@ -484,6 +546,12 @@ class SawItMainWindow(QMainWindow):
         self.table.verticalHeader().setVisible(True)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._show_table_context_menu)
+        self.table.itemSelectionChanged.connect(self._update_selection_label)
+        self.table.cellDoubleClicked.connect(lambda r, _c: self._preview_row(r))
+
         header_view = self.table.horizontalHeader()
         header_view.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for col_idx in range(1, 6):
@@ -576,6 +644,13 @@ class SawItMainWindow(QMainWindow):
         self._update_output_mode_highlight()
         self._updating_controls = False
 
+    def _setup_shortcuts(self) -> None:
+        sc_del = QShortcut(QKeySequence(Qt.Key.Key_Delete), self.table)
+        sc_del.activated.connect(self._remove_selected_rows)
+
+        sc_space = QShortcut(QKeySequence(Qt.Key.Key_Space), self.table)
+        sc_space.activated.connect(self._preview_selected)
+
     def _update_tab_icons(self, active_idx: int) -> None:
         """Ensure active tab icon is pure white (#ffffff) for high contrast against emerald green tab."""
         tab_icons = ["fa6s.list-check", "fa6s.sliders", "fa6s.terminal"]
@@ -619,7 +694,12 @@ class SawItMainWindow(QMainWindow):
 
         self.lbl_out_mode.setText(t("lbl_output_mode"))
         self.cmb_out_mode.setItemText(0, t("mode_safe_copy"))
-        self.cmb_out_mode.setItemText(1, t("mode_overwrite"))
+        self.cmb_out_mode.setItemText(1, t("mode_custom_folder"))
+        self.cmb_out_mode.setItemText(2, t("mode_overwrite"))
+
+        self.txt_custom_out.setPlaceholderText(t("placeholder_out_dir"))
+        self.btn_browse_out.setText(t("btn_browse_out"))
+        self.btn_open_out.setText(t("btn_open_out"))
 
         self.chk_skip_comp.setText(t("chk_skip_compressed"))
         self.lbl_cats.setText(t("lbl_categories"))
@@ -636,6 +716,8 @@ class SawItMainWindow(QMainWindow):
 
         self.btn_add_files.setText(t("btn_add_files"))
         self.btn_add_folder.setText(t("btn_add_folder"))
+        self.btn_select_all.setText(t("btn_select_all"))
+        self.btn_remove_sel.setText(t("btn_remove_selected"))
         self.btn_clear_queue.setText(t("btn_clear_queue"))
         self.btn_start.setText(t("btn_start"))
         self.btn_pause.setText(t("btn_resume") if self._is_paused else t("btn_pause"))
@@ -682,16 +764,39 @@ class SawItMainWindow(QMainWindow):
         mode = self.cmb_out_mode.currentData()
         self.config.set("output_mode", mode)
         self._update_output_mode_highlight()
+        if mode == "custom_folder" and not self.txt_custom_out.text().strip():
+            self._browse_custom_output_dir()
 
     def _update_output_mode_highlight(self) -> None:
-        is_overwrite = self.cmb_out_mode.currentData() == "overwrite"
+        mode = self.cmb_out_mode.currentData()
+        is_overwrite = mode == "overwrite"
+        is_custom = mode == "custom_folder"
+
+        self.txt_custom_out.setVisible(is_custom)
+        self.btn_browse_out.setVisible(is_custom)
+        self.btn_open_out.setVisible(is_custom)
+
         if is_overwrite:
             self.cmb_out_mode.setStyleSheet(
                 "QComboBox { background-color: rgba(220, 38, 38, 0.16); color: #ef4444; "
-                "border: 1.5px solid #ef4444; border-radius: 8px; padding: 6px 32px 6px 12px; font-weight: 700; }"
+                "border: 1.5px solid #ef4444; border-radius: 7px; padding: 4px 30px 4px 10px; font-weight: 700; }"
             )
         else:
             self.cmb_out_mode.setStyleSheet("")
+
+    def _browse_custom_output_dir(self) -> None:
+        curr = self.config.get("custom_output_dir", "") or str(Path.home())
+        folder = QFileDialog.getExistingDirectory(
+            self, self.i18n.t("placeholder_out_dir"), curr
+        )
+        if folder:
+            self.txt_custom_out.setText(folder)
+            self.config.set("custom_output_dir", folder)
+
+    def _open_configured_output_dir(self) -> None:
+        folder = self.txt_custom_out.text().strip()
+        if folder and Path(folder).exists():
+            self._open_path_in_explorer(Path(folder), select_file=False)
 
     def _on_filter_changed(self) -> None:
         if self._updating_controls:
@@ -729,6 +834,166 @@ class SawItMainWindow(QMainWindow):
         self.progress_bar.setValue(0)
         self.lbl_session.setText("")
 
+    # ================= SELECTION & CONTEXT MENU ACTIONS =================
+
+    def _selected_rows_and_ids(self) -> tuple[List[int], List[int]]:
+        sel_rows = sorted({idx.row() for idx in self.table.selectionModel().selectedRows()})
+        sel_ids: List[int] = []
+        for r in sel_rows:
+            it = self.table.item(r, 0)
+            if it is not None:
+                item_id = it.data(Qt.ItemDataRole.UserRole)
+                if item_id is not None:
+                    sel_ids.append(int(item_id))
+        return sel_rows, sel_ids
+
+    def _update_selection_label(self) -> None:
+        total = self.table.rowCount()
+        sel_rows, _ = self._selected_rows_and_ids()
+        if total == 0:
+            self.lbl_sel_count.setText("")
+        else:
+            self.lbl_sel_count.setText(
+                self.i18n.t("lbl_selected_count", selected=len(sel_rows), total=total)
+            )
+        self.btn_remove_sel.setEnabled(len(sel_rows) > 0)
+
+    def _select_all_rows(self) -> None:
+        if self.table.rowCount() > 0:
+            self.table.selectAll()
+
+    def _remove_selected_rows(self) -> None:
+        _, sel_ids = self._selected_rows_and_ids()
+        if not sel_ids:
+            return
+        self.db.remove_items_by_ids(sel_ids)
+        self._refresh_table_from_db()
+
+    def _reset_selected_to_pending(self) -> None:
+        _, sel_ids = self._selected_rows_and_ids()
+        if not sel_ids:
+            return
+        self.db.reset_items_to_pending(sel_ids)
+        self._refresh_table_from_db()
+
+    def _preview_selected(self) -> None:
+        sel_rows, _ = self._selected_rows_and_ids()
+        if sel_rows:
+            self._preview_row(sel_rows[0])
+
+    def _preview_row(self, row_idx: int) -> None:
+        it = self.table.item(row_idx, 0)
+        if it is None:
+            return
+        clicked_id = int(it.data(Qt.ItemDataRole.UserRole))
+        all_items = self.db.get_all_queue_items()
+        if not all_items:
+            return
+
+        clicked_item = next((x for x in all_items if x["id"] == clicked_id), all_items[0])
+        # If clicked item is photo or video, allow Prev/Next across all photo & video items in the queue
+        if clicked_item.get("category") in ("photo", "video"):
+            nav_list = [x for x in all_items if x.get("category") in ("photo", "video")]
+        else:
+            nav_list = all_items
+
+        start_idx = next((i for i, x in enumerate(nav_list) if x["id"] == clicked_id), 0)
+        dlg = FilePreviewDialog(self.i18n, nav_list, current_index=start_idx, parent=self)
+        dlg.exec()
+
+    def _open_path_in_explorer(self, target_path: Path, select_file: bool = True) -> None:
+        if not target_path.exists():
+            return
+        try:
+            if sys.platform == "win32":
+                if select_file and target_path.is_file():
+                    subprocess.Popen(["explorer", f"/select,{os.path.normpath(str(target_path))}"])
+                else:
+                    os.startfile(str(target_path if target_path.is_dir() else target_path.parent))
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", "-R", str(target_path)])
+            else:
+                subprocess.Popen(["xdg-open", str(target_path.parent)])
+        except Exception:
+            pass
+
+    def _show_table_context_menu(self, pos: QPoint) -> None:
+        sel_rows, sel_ids = self._selected_rows_and_ids()
+        if not sel_ids:
+            return
+
+        t = self.i18n.t
+        first_item = self._item_cache.get(sel_ids[0], {})
+        orig_path = Path(first_item.get("file_path", ""))
+        out_path_str = str(first_item.get("output_path", "")).strip()
+        out_path = Path(out_path_str) if out_path_str else None
+
+        menu = QMenu(self)
+
+        # 1. Preview File
+        act_preview = QAction(fa_icon("fa6s.eye", "#10b981"), t("ctx_preview"), self)
+        act_preview.triggered.connect(lambda: self._preview_row(sel_rows[0]))
+        menu.addAction(act_preview)
+
+        # 2. Compress Selected Only
+        act_comp_sel = QAction(
+            fa_icon("fa6s.bolt", "#f59e0b"),
+            t("ctx_compress_selected", count=len(sel_ids)),
+            self,
+        )
+        act_comp_sel.triggered.connect(lambda: self._compress_selected_only(sel_ids))
+        menu.addAction(act_comp_sel)
+
+        # 3. Reset Status to Pending
+        act_reset = QAction(fa_icon("fa6s.rotate-left", "#38bdf8"), t("ctx_reset_pending"), self)
+        act_reset.triggered.connect(self._reset_selected_to_pending)
+        menu.addAction(act_reset)
+
+        menu.addSeparator()
+
+        # 4. Show Original File in Explorer
+        act_open_orig = QAction(fa_icon("fa6s.folder-open", "#10b981"), t("ctx_open_source_dir"), self)
+        act_open_orig.setEnabled(orig_path.exists())
+        act_open_orig.triggered.connect(
+            lambda: self._open_path_in_explorer(orig_path, select_file=True)
+        )
+        menu.addAction(act_open_orig)
+
+        # 5. Show Compressed Output in Explorer
+        act_open_out = QAction(
+            fa_icon("fa6s.file-circle-check", "#34d399"), t("ctx_open_output_dir"), self
+        )
+        act_open_out.setEnabled(bool(out_path and out_path.exists()))
+        if out_path:
+            act_open_out.triggered.connect(
+                lambda: self._open_path_in_explorer(out_path, select_file=True)
+            )
+        menu.addAction(act_open_out)
+
+        menu.addSeparator()
+
+        # 6. Select All
+        act_sel_all = QAction(fa_icon("fa6s.check-double", "#94a3b8"), t("ctx_select_all"), self)
+        act_sel_all.triggered.connect(self._select_all_rows)
+        menu.addAction(act_sel_all)
+
+        # 7. Remove Selected from Queue
+        act_remove = QAction(fa_icon("fa6s.trash-can", "#ef4444"), t("ctx_remove_selected"), self)
+        act_remove.triggered.connect(self._remove_selected_rows)
+        menu.addAction(act_remove)
+
+        menu.exec(self.table.viewport().mapToGlobal(pos))
+
+    def _compress_selected_only(self, sel_ids: List[int]) -> None:
+        if not sel_ids:
+            return
+        # Ensure selected items are in PENDING state before starting
+        self.db.reset_items_to_pending(sel_ids)
+        self._refresh_table_from_db()
+        self._start_batch(only_ids=sel_ids)
+
+    # ================= TABLE RENDERING & WORKER EXECUTION =================
+
     def _status_text_color_icon(self, raw_status: str, message: str = "") -> tuple[str, str, str]:
         t = self.i18n.t
         if raw_status == "PENDING":
@@ -760,12 +1025,18 @@ class SawItMainWindow(QMainWindow):
         items = self.db.get_all_queue_items()
         self.table.setRowCount(len(items))
         self._row_map.clear()
+        self._item_cache.clear()
         for row_idx, item in enumerate(items):
-            self._row_map[item["id"]] = row_idx
+            item_id = int(item["id"])
+            self._row_map[item_id] = row_idx
+            self._item_cache[item_id] = item
             self._populate_row(row_idx, item)
         self.queue_stack.setCurrentIndex(1 if len(items) > 0 else 0)
+        self._update_selection_label()
 
     def _populate_row(self, row_idx: int, item: Dict[str, Any]) -> None:
+        item_id = int(item["id"])
+        self._item_cache[item_id] = item
         orig_sz = int(item.get("orig_size", 0))
         new_sz = int(item.get("new_size", 0))
         saved_sz = int(item.get("saved_bytes", 0))
@@ -773,6 +1044,7 @@ class SawItMainWindow(QMainWindow):
         cat = item.get("category", "")
 
         file_item = QTableWidgetItem(item.get("file_name", ""))
+        file_item.setData(Qt.ItemDataRole.UserRole, item_id)
         file_item.setIcon(fa_icon(self._category_icon(cat), "#10b981"))
         self.table.setItem(row_idx, 0, file_item)
 
@@ -795,11 +1067,22 @@ class SawItMainWindow(QMainWindow):
         st_item.setForeground(QColor(color_hex))
         self.table.setItem(row_idx, 5, st_item)
 
-    def _start_batch(self) -> None:
+    def _start_batch(self, only_ids: Optional[List[int]] = None) -> None:
         pending = self.db.get_pending_items()
+        if only_ids is not None:
+            id_set = set(only_ids)
+            pending = [it for it in pending if it["id"] in id_set]
+
         if not pending:
             QMessageBox.information(self, APP_NAME, self.i18n.t("msg_no_files"))
             return
+
+        if self.config.get("output_mode") == "custom_folder":
+            custom_dir = self.txt_custom_out.text().strip()
+            if not custom_dir:
+                self._browse_custom_output_dir()
+                if not self.txt_custom_out.text().strip():
+                    return
 
         # If In-Place Overwrite mode is active, enforce strict localized confirmation modal
         if self.config.get("output_mode") == "overwrite":
@@ -811,6 +1094,7 @@ class SawItMainWindow(QMainWindow):
         self.btn_pause.setEnabled(True)
         self.btn_cancel.setEnabled(True)
         self.btn_clear_queue.setEnabled(False)
+        self.btn_remove_sel.setEnabled(False)
         self._is_paused = False
         self.btn_pause.setText(self.i18n.t("btn_pause"))
         self.btn_pause.setIcon(fa_icon("fa6s.pause", "#f59e0b"))
@@ -822,6 +1106,7 @@ class SawItMainWindow(QMainWindow):
             on_item_updated=lambda it: self.sig_item_updated.emit(it),
             on_progress=lambda cur, tot: self.sig_progress.emit(cur, tot),
             on_finished=lambda summ: self.sig_finished.emit(summ),
+            only_item_ids=only_ids,
         )
         self.worker.start_async()
 
@@ -844,7 +1129,7 @@ class SawItMainWindow(QMainWindow):
             self.worker.cancel()
 
     def _on_worker_item_updated(self, item: Dict[str, Any]) -> None:
-        row_idx = self._row_map.get(item["id"])
+        row_idx = self._row_map.get(int(item["id"]))
         if row_idx is not None:
             self._populate_row(row_idx, item)
         self._update_lifetime_footer()
@@ -858,6 +1143,7 @@ class SawItMainWindow(QMainWindow):
         self.btn_pause.setEnabled(False)
         self.btn_cancel.setEnabled(False)
         self.btn_clear_queue.setEnabled(True)
+        self._update_selection_label()
         self._is_paused = False
         self.btn_pause.setText(self.i18n.t("btn_pause"))
         self.btn_pause.setIcon(fa_icon("fa6s.pause", "#f59e0b"))

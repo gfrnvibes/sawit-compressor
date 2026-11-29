@@ -84,8 +84,9 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "language": "auto",
     "theme": "dark",
     "active_profile": "default_public",
-    "output_mode": "safe_copy",  # "safe_copy" | "overwrite"
+    "output_mode": "safe_copy",  # "safe_copy" | "custom_folder" | "overwrite"
     "output_subfolder": "SawIt_Compressed",
+    "custom_output_dir": "",
     "output_suffix": "_sawit",
     "skip_already_compressed": True,
     "min_file_size_kb": 0,
@@ -97,10 +98,12 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
         "audio_gif": True,
     },
     # Video settings
-    "video_codec": "hevc",       # "hevc" | "h264"
-    "video_cq": 24,              # 18 - 35
-    "video_max_res": "original", # "original" | "1080p" | "720p"
-    "video_audio_mode": "aac_128k",  # "aac_128k" | "aac_192k" | "copy"
+    "video_codec": "hevc",         # "hevc" | "h264"
+    "video_cq": 24,                # 18 - 35
+    "video_preset": "balanced",    # "fast" | "balanced" | "high_efficiency"
+    "video_max_res": "original",   # "original" | "8k" | "4k" | "2k" | "1080p" | "720p" | "480p"
+    "video_max_fps": "original",   # "original" | "60" | "30" | "24"
+    "video_audio_mode": "aac_128k",  # "aac_128k" | "aac_192k" | "copy" | "mute"
     "video_force_mp4": False,
     # Photo settings
     "photo_mode": "quality",     # "quality" | "target_range"

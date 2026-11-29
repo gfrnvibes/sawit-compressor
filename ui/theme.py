@@ -365,6 +365,7 @@ QCheckBox {{
     font-weight: 500;
     spacing: 8px;
     color: {text_main};
+    background: transparent;
     padding: 2px 4px;
 }}
 QCheckBox::indicator {{
@@ -379,6 +380,43 @@ QCheckBox::indicator:unchecked:hover {{
 }}
 QCheckBox::indicator:checked {{
     image: url({chk_checked});
+}}
+
+/* ================= TOOLTIP & CONTEXT MENU (QMenu) ================= */
+QToolTip {{
+    font-family: '{BODY_FONT_FAMILY}', 'Segoe UI', sans-serif;
+    font-size: 12px;
+    background-color: {bg_card};
+    color: {text_main};
+    border: 1px solid {accent_green};
+    border-radius: 6px;
+    padding: 7px 10px;
+}}
+
+QMenu {{
+    font-family: '{BODY_FONT_FAMILY}', 'Segoe UI', sans-serif;
+    font-size: 13px;
+    background-color: {bg_card};
+    color: {text_main};
+    border: 1px solid {border_col};
+    border-radius: 8px;
+    padding: 6px;
+}}
+QMenu::item {{
+    padding: 7px 24px 7px 12px;
+    border-radius: 6px;
+}}
+QMenu::item:selected {{
+    background-color: {tab_active_bg};
+    color: #ffffff;
+}}
+QMenu::item:disabled {{
+    color: {text_muted};
+}}
+QMenu::separator {{
+    height: 1px;
+    background: {border_col};
+    margin: 5px 8px;
 }}
 
 /* ================= TABLE & HEADERS ================= */

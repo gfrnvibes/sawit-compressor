@@ -172,18 +172,21 @@ def build_video_encoder_args(
     caps: HardwareCapabilities,
     codec_pref: str = "hevc",
     cq: int = 24,
+    speed_preset: str = "balanced",
 ) -> list[str]:
     """
-    Build optimal FFmpeg video encoder arguments based on detected hardware and CQ/CRF.
+    Build optimal FFmpeg video encoder arguments based on detected hardware, CQ/CRF, and speed preset.
+    speed_preset: 'fast' | 'balanced' | 'high_efficiency'
     """
     is_hevc = codec_pref.lower() != "h264"
     encoder = caps.hevc_encoder if is_hevc else caps.h264_encoder
+    sp = speed_preset.lower().strip()
 
     if "nvenc" in encoder:
-        # NVIDIA NVENC VBR with Constant Quality (CQ)
+        nv_preset = {"fast": "p3", "balanced": "p5", "high_efficiency": "p7"}.get(sp, "p5")
         args = [
             "-c:v", encoder,
-            "-preset", "p5",
+            "-preset", nv_preset,
             "-rc", "vbr",
             "-cq", str(cq),
             "-b:v", "0",
@@ -194,9 +197,10 @@ def build_video_encoder_args(
         return args
 
     if "qsv" in encoder:
+        qsv_preset = {"fast": "faster", "balanced": "medium", "high_efficiency": "slower"}.get(sp, "medium")
         args = [
             "-c:v", encoder,
-            "-preset", "medium",
+            "-preset", qsv_preset,
             "-global_quality", str(cq),
             "-pix_fmt", "yuv420p",
         ]
@@ -205,8 +209,10 @@ def build_video_encoder_args(
         return args
 
     if "amf" in encoder:
+        amf_quality = {"fast": "speed", "balanced": "balanced", "high_efficiency": "quality"}.get(sp, "balanced")
         args = [
             "-c:v", encoder,
+            "-quality", amf_quality,
             "-rc", "cqp",
             "-qp_i", str(cq),
             "-qp_p", str(cq),
@@ -217,9 +223,10 @@ def build_video_encoder_args(
         return args
 
     # CPU Software (libx265 / libx264)
+    cpu_preset = {"fast": "fast", "balanced": "medium", "high_efficiency": "slow"}.get(sp, "medium")
     args = [
         "-c:v", encoder,
-        "-preset", "medium",
+        "-preset", cpu_preset,
         "-crf", str(cq),
         "-pix_fmt", "yuv420p",
     ]
