@@ -105,6 +105,7 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "video_max_fps": "original",   # "original" | "60" | "30" | "24"
     "video_audio_mode": "aac_128k",  # "aac_128k" | "aac_192k" | "copy" | "mute"
     "video_force_mp4": False,
+    "eco_cpu_mode": False,         # Low-Spec / Eco Thermal Mode (limits CPU threads & priority)
     # Photo settings
     "photo_mode": "quality",     # "quality" | "target_range"
     "photo_quality": 80,         # 1 - 100

@@ -72,15 +72,22 @@ def compress_video(
     max_res = str(settings.get("video_max_res", "original")).lower()
     max_fps = str(settings.get("video_max_fps", "original")).lower()
     audio_mode = str(settings.get("video_audio_mode", "aac_128k")).lower()
+    eco_mode = bool(settings.get("eco_cpu_mode", False))
     ext = output_path.suffix.lower()
 
     # WebM container requires VP9/Opus unless converted to MP4
     if ext == ".webm":
         v_args = ["-c:v", "libvpx-vp9", "-crf", str(cq), "-b:v", "0"]
+        if eco_mode:
+            v_args.extend(["-threads", "2", "-cpu-used", "4"])
         a_args = ["-an"] if audio_mode == "mute" else ["-c:a", "libopus", "-b:a", "128k"]
     else:
         v_args = build_video_encoder_args(
-            caps, codec_pref=codec_pref, cq=cq, speed_preset=speed_preset
+            caps,
+            codec_pref=codec_pref,
+            cq=cq,
+            speed_preset=speed_preset,
+            eco_cpu_mode=eco_mode,
         )
         if audio_mode == "mute":
             a_args = ["-an"]
@@ -160,7 +167,11 @@ def compress_video(
             ffprobe_available=True,
         )
         cpu_v_args = build_video_encoder_args(
-            cpu_caps, codec_pref=codec_pref, cq=cq, speed_preset=speed_preset
+            cpu_caps,
+            codec_pref=codec_pref,
+            cq=cq,
+            speed_preset=speed_preset,
+            eco_cpu_mode=eco_mode,
         )
         ok, msg = _run_ffmpeg(cpu_v_args)
 

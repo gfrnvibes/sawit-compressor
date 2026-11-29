@@ -99,6 +99,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Re-process files even if they were already compressed in a previous session.",
     )
     parser.add_argument(
+        "--eco-cpu",
+        action="store_true",
+        help="Enable Eco CPU Mode (limits CPU threads to 50%% for older PCs & cooler thermal operation).",
+    )
+    parser.add_argument(
         "--lang",
         choices=["id", "ms", "en", "es", "ru", "zh"],
         help="Override interface/CLI language.",
@@ -143,6 +148,8 @@ def run_headless_cli(args: argparse.Namespace) -> int:
         settings["output_mode"] = "overwrite"
     if args.no_skip_history:
         settings["skip_already_compressed"] = False
+    if args.eco_cpu:
+        settings["eco_cpu_mode"] = True
 
     print("=" * 72)
     print(f"🌴 {APP_TITLE} v{APP_VERSION} [HEADLESS CLI]")

@@ -215,6 +215,10 @@ class SettingsPanel(QWidget):
         self.chk_v_mp4.stateChanged.connect(self._on_field_edited)
         v_form.addRow(self.chk_v_mp4)
 
+        self.chk_eco_cpu = QCheckBox()
+        self.chk_eco_cpu.stateChanged.connect(self._on_field_edited)
+        v_form.addRow(self.chk_eco_cpu)
+
         cols_layout.addWidget(self.grp_video, stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
 
         # ================= COLUMN 2: PHOTO & IMAGES =================
@@ -328,6 +332,8 @@ class SettingsPanel(QWidget):
         self.lbl_v_fps.set_content(t("lbl_video_fps"), t("tip_video_fps"))
         self.lbl_v_audio.set_content(t("lbl_video_audio"), t("tip_video_audio"))
         self.chk_v_mp4.setText(t("chk_video_force_mp4"))
+        self.chk_eco_cpu.setText(t("chk_eco_cpu"))
+        self.chk_eco_cpu.setToolTip(t("tip_eco_cpu"))
 
         self.grp_photo.setTitle(t("grp_photo"))
         self.lbl_p_mode.set_content(t("lbl_photo_mode"), t("tip_photo_mode"))
@@ -377,6 +383,7 @@ class SettingsPanel(QWidget):
             self.cmb_v_audio.setCurrentIndex(idx_aud)
 
         self.chk_v_mp4.setChecked(bool(d.get("video_force_mp4", False)))
+        self.chk_eco_cpu.setChecked(bool(d.get("eco_cpu_mode", False)))
 
         idx_pm = self.cmb_p_mode.findData(d.get("photo_mode", "quality"))
         if idx_pm >= 0:
@@ -419,6 +426,7 @@ class SettingsPanel(QWidget):
         d["video_max_fps"] = self.cmb_v_fps.currentData()
         d["video_audio_mode"] = self.cmb_v_audio.currentData()
         d["video_force_mp4"] = self.chk_v_mp4.isChecked()
+        d["eco_cpu_mode"] = self.chk_eco_cpu.isChecked()
 
         d["photo_mode"] = self.cmb_p_mode.currentData()
         d["photo_quality"] = self.spn_p_quality.value()
