@@ -1,0 +1,27 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# PyInstaller build artifacts
+build/
+dist/
+*.spec
+
+# Runtime local databases, logs, settings, and temporary files
+sawit_queue.db
+sawit_queue.db-journal
+sawit.log*
+settings.json
+*.sawit_tmp*
+SawIt_Compressed/
+
+# Test sandbox generated files
+tests/sandbox/
+
+# Virtual environments & IDE folders
+.venv/
+venv/
+env/
+.idea/
+.vscode/
