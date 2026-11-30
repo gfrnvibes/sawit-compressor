@@ -3,22 +3,36 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
-    --bg-canvas: #0b0c10;
-    --bg-sidebar: #111318;
-    --bg-card: #161920;
-    --bg-card-hover: #1d212b;
-    --border-subtle: #252936;
-  }
-
+  html,
   body {
-    background-color: #0b0c10;
-    color: #f4f4f6;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-family:
+      var(--font-jakarta),
+      "Plus Jakarta Sans",
+      "Inter",
+      "Segoe UI",
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     user-select: none;
     overflow: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-heading {
+    font-family:
+      var(--font-space),
+      "Space Grotesk",
+      var(--font-jakarta),
+      "Segoe UI",
+      system-ui,
+      sans-serif;
   }
 }
 
@@ -28,11 +42,11 @@
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(17, 19, 24, 0.6);
+  background: transparent;
   border-radius: 6px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2b3040;
+  background: rgba(148, 163, 184, 0.35);
   border-radius: 6px;
   transition: background 0.2s ease;
 }
@@ -40,7 +54,7 @@
   background: #10b981;
 }
 
-/* Subtle Ambient Mesh Gradient Background */
+/* Dark Mode Ambient Mesh Gradient Background */
 .artcraft-ambient-bg {
   background:
     radial-gradient(circle at 12% 8%, rgba(16, 185, 129, 0.08) 0%, transparent 38%),
@@ -49,23 +63,21 @@
     #0b0c10;
 }
 
+/* Clean, Crisp Light Mode Ambient Background */
 .artcraft-ambient-light {
   background:
-    radial-gradient(circle at 12% 8%, rgba(16, 185, 129, 0.10) 0%, transparent 38%),
-    radial-gradient(circle at 88% 14%, rgba(56, 189, 248, 0.09) 0%, transparent 40%),
-    #f4f6fa;
+    radial-gradient(circle at 10% 6%, rgba(16, 185, 129, 0.09) 0%, transparent 36%),
+    radial-gradient(circle at 90% 12%, rgba(245, 158, 11, 0.07) 0%, transparent 38%),
+    #f1f5f9;
 }
 
 /* Bento Card Subtle Top-Border Shimmer & Hover Lift */
 .bento-card-glow {
   position: relative;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: all 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .bento-card-glow:hover {
   transform: translateY(-3px);
-  box-shadow:
-    0 14px 30px -10px rgba(0, 0, 0, 0.55),
-    0 0 22px -4px rgba(16, 185, 129, 0.22);
 }
 
 /* Animated Progress Bar Shimmer */

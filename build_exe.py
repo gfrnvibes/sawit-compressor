@@ -26,6 +26,7 @@ def ensure_nextjs_build() -> None:
 def build_executable() -> int:
     ensure_nextjs_build()
     entry_script = BASE_DIR / "sawit.py"
+    icon_file = WEB_DIR / "public" / "logo.ico"
     sep = os.pathsep  # ';' on Windows, ':' on macOS & Linux
     cmd = [
         sys.executable,
@@ -36,6 +37,7 @@ def build_executable() -> int:
         "--name", "SawIt",
         "--onedir",
         "--windowed",
+        *(["--icon", str(icon_file)] if icon_file.exists() else []),
         "--add-data", f"{BASE_DIR / 'core'}{sep}core",
         "--add-data", f"{NEXT_OUT_DIR}{sep}web/out",
         "--collect-all", "pillow_heif",

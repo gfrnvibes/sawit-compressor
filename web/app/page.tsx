@@ -1,35 +1,26 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
   Award,
   Bolt,
-  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  CircleHelp,
-  Clock,
   CloudUpload,
   Coffee,
   ExternalLink,
   Eye,
-  FileArchive,
-  FileAudio,
-  FileCode2,
-  FileImage,
   FilePlus2,
   FileSpreadsheet,
   FileText,
-  FileVideo,
   Film,
   Flame,
   FolderOpen,
   FolderPlus,
-  Forward,
   Gem,
   Github,
   Globe,
@@ -37,23 +28,17 @@ import {
   Heart,
   Home,
   Image as ImageIcon,
-  Info,
   Layers,
   ListChecks,
   Loader2,
-  Maximize2,
   Moon,
   Music,
   Pause,
   Play,
   RefreshCw,
   RotateCcw,
-  Scale,
-  ShieldAlert,
   ShieldCheck,
   Sliders,
-  Sparkles,
-  Sprout,
   Square,
   Sun,
   Terminal,
@@ -62,7 +47,6 @@ import {
   UserMinus,
   Wand2,
   X,
-  XCircle,
 } from "lucide-react";
 
 const STUDIO_TARGETS: Record<string, { label: string; code: string }[]> = {
@@ -168,9 +152,6 @@ export default function SawItStudioApp() {
   const [studioSelectedIdx, setStudioSelectedIdx] = useState<number[]>([]);
   const [studioRunning, setStudioRunning] = useState<boolean>(false);
 
-  // Active Tooltip State
-  const [activeTooltip, setActiveTooltip] = useState<string | null>(null);
-
   const apiBase =
     typeof window !== "undefined" && window.location.port === "3000"
       ? "http://127.0.0.1:18765"
@@ -194,14 +175,12 @@ export default function SawItStudioApp() {
     return () => clearInterval(timer);
   }, []);
 
-  // Close context menu on window click
   useEffect(() => {
     const closeMenu = () => setCtxMenu((prev) => ({ ...prev, visible: false }));
     window.addEventListener("click", closeMenu);
     return () => window.removeEventListener("click", closeMenu);
   }, []);
 
-  // Keyboard shortcuts for Preview Modal (Left / Right / Esc)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (previewModal.open) {
@@ -230,6 +209,24 @@ export default function SawItStudioApp() {
   };
 
   const isLight = appState?.settings?.theme === "light";
+
+  // Reusable adaptive theme classes for crisp Dark & Light mode
+  const cardCls = isLight
+    ? "bg-white border-slate-200/90 shadow-sm text-slate-900"
+    : "bg-[#151821]/95 border-[#252936] shadow-lg text-zinc-100";
+
+  const inputCls = isLight
+    ? "bg-slate-50 border-slate-300 hover:border-emerald-500 text-slate-900 focus:border-emerald-600"
+    : "bg-[#1c202b] border-zinc-700/90 hover:border-emerald-500/60 text-zinc-100 focus:border-emerald-500";
+
+  const optionCls = isLight ? "bg-white text-slate-900" : "bg-zinc-900 text-zinc-100";
+
+  const secBtnCls = isLight
+    ? "bg-white hover:bg-slate-100 border-slate-300 hover:border-emerald-500 text-slate-800 shadow-xs"
+    : "bg-[#181c26] hover:bg-[#222736] border-zinc-700/80 hover:border-emerald-500/60 text-zinc-100";
+
+  const labelMutedCls = isLight ? "text-slate-700" : "text-zinc-300";
+  const dividerCls = isLight ? "border-slate-200" : "border-[#252936]";
 
   const updateSetting = async (
     updates: Record<string, any>,
@@ -563,24 +560,40 @@ export default function SawItStudioApp() {
   // Category icon helper
   const renderCatIcon = (cat: string) => {
     const c = (cat || "").toLowerCase();
-    if (c === "video") return <Film className="w-4 h-4 text-purple-400 shrink-0" />;
-    if (c === "photo") return <ImageIcon className="w-4 h-4 text-sky-400 shrink-0" />;
-    if (c === "pdf") return <FileText className="w-4 h-4 text-rose-400 shrink-0" />;
+    if (c === "video") return <Film className="w-4 h-4 text-purple-500 shrink-0" />;
+    if (c === "photo") return <ImageIcon className="w-4 h-4 text-sky-500 shrink-0" />;
+    if (c === "pdf") return <FileText className="w-4 h-4 text-rose-500 shrink-0" />;
     if (c === "office")
-      return <FileSpreadsheet className="w-4 h-4 text-amber-400 shrink-0" />;
-    return <Music className="w-4 h-4 text-emerald-400 shrink-0" />;
+      return <FileSpreadsheet className="w-4 h-4 text-amber-500 shrink-0" />;
+    return <Music className="w-4 h-4 text-emerald-500 shrink-0" />;
   };
 
   // InfoLabel with (?) Tooltip Popover
   const InfoLabel = ({ label, tip }: { label: string; tip: string }) => (
-    <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-300">
+    <div
+      className={`flex items-center gap-1.5 text-sm font-medium ${
+        isLight ? "text-slate-700" : "text-zinc-200"
+      }`}
+    >
       <span>{label}</span>
       {tip && (
         <div className="relative group inline-flex items-center">
-          <span className="w-4 h-4 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-[10px] font-bold inline-flex items-center justify-center cursor-help group-hover:bg-emerald-500 group-hover:text-zinc-950 transition-colors">
+          <span
+            className={`w-4 h-4 rounded-full border text-[11px] font-bold inline-flex items-center justify-center cursor-help transition-colors ${
+              isLight
+                ? "bg-emerald-100 border-emerald-400 text-emerald-800 group-hover:bg-emerald-600 group-hover:text-white"
+                : "bg-emerald-500/15 border-emerald-500/40 text-emerald-400 group-hover:bg-emerald-500 group-hover:text-zinc-950"
+            }`}
+          >
             ?
           </span>
-          <div className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute left-6 bottom-full mb-1.5 z-50 w-64 p-2.5 rounded-lg bg-zinc-900/95 backdrop-blur-md border border-emerald-500/40 text-[11px] leading-relaxed text-zinc-200 shadow-2xl whitespace-pre-line">
+          <div
+            className={`pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute left-6 bottom-full mb-1.5 z-50 w-72 p-3 rounded-xl border text-xs leading-relaxed shadow-2xl whitespace-pre-line ${
+              isLight
+                ? "bg-slate-900 text-slate-100 border-slate-700"
+                : "bg-zinc-900/95 backdrop-blur-md border-emerald-500/40 text-zinc-200"
+            }`}
+          >
             {tip}
           </div>
         </div>
@@ -597,30 +610,44 @@ export default function SawItStudioApp() {
       }`}
     >
       {/* ====================================================================
-          1. LEFT VERTICAL SIDEBAR (ArtCraft Obsidian Navigation)
+          1. LEFT VERTICAL SIDEBAR (ArtCraft Obsidian & Crisp Light Mode)
          ==================================================================== */}
       <aside
-        className={`w-60 shrink-0 flex flex-col justify-between border-r transition-colors duration-300 ${
+        className={`w-64 shrink-0 flex flex-col justify-between border-r transition-colors duration-300 ${
           isLight
-            ? "bg-white/90 border-slate-200"
-            : "bg-[#111318]/90 backdrop-blur-xl border-[#232733]"
+            ? "bg-white/95 border-slate-200/90 shadow-xs"
+            : "bg-[#111318]/95 backdrop-blur-xl border-[#232733]"
         }`}
       >
-        <div className="p-3.5 space-y-1 overflow-y-auto">
-          {/* Brand Logo */}
-          <div className="flex items-center justify-between px-2.5 py-2 mb-2">
+        <div className="p-4 space-y-1 overflow-y-auto">
+          {/* Brand Logo (Using Uploaded 4th Image /logo.png) */}
+          <div className="flex items-center justify-between px-2 py-1.5 mb-3">
             <div
               onClick={() => setActiveNav("home")}
-              className="flex items-center gap-2.5 cursor-pointer group"
+              className="flex items-center gap-3 cursor-pointer group"
             >
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform">
-                <Sprout className="w-4 h-4 text-zinc-950 stroke-[2.5]" />
-              </div>
-              <span className="text-lg font-extrabold tracking-tight bg-gradient-to-r from-white via-zinc-100 to-emerald-300 bg-clip-text text-transparent">
+              <img
+                src="/logo.png"
+                alt="SawIt Logo"
+                className="w-11 h-11 object-contain drop-shadow-md group-hover:scale-105 transition-transform duration-200"
+              />
+              <span
+                className={`text-xl font-extrabold font-heading tracking-tight ${
+                  isLight
+                    ? "bg-gradient-to-r from-slate-900 via-emerald-800 to-amber-600 bg-clip-text text-transparent"
+                    : "bg-gradient-to-r from-white via-zinc-100 to-amber-400 bg-clip-text text-transparent"
+                }`}
+              >
                 SawIt
               </span>
             </div>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+            <span
+              className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+                isLight
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                  : "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+              }`}
+            >
               v2.0
             </span>
           </div>
@@ -628,93 +655,129 @@ export default function SawItStudioApp() {
           {/* Nav: Home */}
           <SidebarBtn
             active={activeNav === "home"}
+            isLight={isLight}
             onClick={() => setActiveNav("home")}
-            icon={<Home className="w-4 h-4 text-emerald-400" />}
+            icon={<Home className="w-4 h-4 text-emerald-500" />}
             label={t("nav_home")}
           />
 
           {/* Section: COMPRESS */}
-          <div className="pt-3 pb-1 px-2.5 text-[10px] font-bold tracking-[0.14em] uppercase text-zinc-500">
+          <div
+            className={`pt-3.5 pb-1 px-2.5 text-[11px] font-bold font-heading tracking-[0.14em] uppercase ${
+              isLight ? "text-slate-400" : "text-zinc-500"
+            }`}
+          >
             {t("nav_sec_compress")}
           </div>
           <SidebarBtn
             active={activeNav === "compress"}
+            isLight={isLight}
             onClick={() => setActiveNav("compress")}
-            icon={<Bolt className="w-4 h-4 text-emerald-400" />}
+            icon={<Bolt className="w-4 h-4 text-emerald-500" />}
             label={t("nav_batch_compress")}
             badge={queue.length > 0 ? String(queue.length) : undefined}
             badgeColor="emerald"
           />
           <SidebarBtn
             active={activeNav === "settings"}
+            isLight={isLight}
             onClick={() => setActiveNav("settings")}
-            icon={<Sliders className="w-4 h-4 text-sky-400" />}
+            icon={<Sliders className="w-4 h-4 text-sky-500" />}
             label={t("nav_settings")}
           />
 
           {/* Section: CONVERT & STUDIO */}
-          <div className="pt-3 pb-1 px-2.5 text-[10px] font-bold tracking-[0.14em] uppercase text-zinc-500">
+          <div
+            className={`pt-3.5 pb-1 px-2.5 text-[11px] font-bold font-heading tracking-[0.14em] uppercase ${
+              isLight ? "text-slate-400" : "text-zinc-500"
+            }`}
+          >
             {t("nav_sec_studio")}
           </div>
           <SidebarBtn
             active={activeNav === "conv_video"}
+            isLight={isLight}
             onClick={() => navigateToStudio("conv_video")}
-            icon={<Film className="w-4 h-4 text-purple-400" />}
+            icon={<Film className="w-4 h-4 text-purple-500" />}
             label={t("nav_conv_video")}
             badge="GPU"
             badgeColor="purple"
           />
           <SidebarBtn
             active={activeNav === "conv_image"}
+            isLight={isLight}
             onClick={() => navigateToStudio("conv_image")}
-            icon={<ImageIcon className="w-4 h-4 text-sky-400" />}
+            icon={<ImageIcon className="w-4 h-4 text-sky-500" />}
             label={t("nav_conv_image")}
             badge="ICO"
             badgeColor="sky"
           />
           <SidebarBtn
             active={activeNav === "conv_pdf"}
+            isLight={isLight}
             onClick={() => navigateToStudio("conv_pdf")}
-            icon={<FileText className="w-4 h-4 text-rose-400" />}
+            icon={<FileText className="w-4 h-4 text-rose-500" />}
             label={t("nav_conv_pdf")}
             badge="NEW"
             badgeColor="rose"
           />
           <SidebarBtn
             active={activeNav === "conv_office"}
+            isLight={isLight}
             onClick={() => navigateToStudio("conv_office")}
-            icon={<FileSpreadsheet className="w-4 h-4 text-amber-400" />}
+            icon={<FileSpreadsheet className="w-4 h-4 text-amber-500" />}
             label={t("nav_conv_office")}
             badge="DOCX"
             badgeColor="amber"
           />
 
           {/* Section: SYSTEM */}
-          <div className="pt-3 pb-1 px-2.5 text-[10px] font-bold tracking-[0.14em] uppercase text-zinc-500">
+          <div
+            className={`pt-3.5 pb-1 px-2.5 text-[11px] font-bold font-heading tracking-[0.14em] uppercase ${
+              isLight ? "text-slate-400" : "text-zinc-500"
+            }`}
+          >
             {t("nav_sec_system")}
           </div>
           <SidebarBtn
             active={activeNav === "logs"}
+            isLight={isLight}
             onClick={() => setActiveNav("logs")}
-            icon={<Terminal className="w-4 h-4 text-zinc-400" />}
+            icon={<Terminal className="w-4 h-4 text-slate-400" />}
             label={t("nav_logs")}
           />
         </div>
 
-        {/* Bottom Sidebar: Lifetime Saved Gradient Card + High-Contrast White CTA */}
-        <div className="p-3.5 space-y-2.5 border-t border-[#232733]">
+        {/* Bottom Sidebar: Lifetime Saved Card + High-Contrast CTA */}
+        <div
+          className={`p-4 space-y-2.5 border-t ${
+            isLight ? "border-slate-200 bg-slate-50/70" : "border-[#232733]"
+          }`}
+        >
           <div
             onClick={() => setAboutModalOpen(true)}
-            className="p-2.5 rounded-xl bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-amber-500/10 border border-emerald-500/25 cursor-pointer hover:border-emerald-400/50 transition-all"
+            className={`p-3 rounded-xl border cursor-pointer transition-all ${
+              isLight
+                ? "bg-emerald-50/80 border-emerald-300 hover:border-emerald-500"
+                : "bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-amber-500/10 border-emerald-500/25 hover:border-emerald-400/50"
+            }`}
           >
-            <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
-              <Award className="w-4 h-4 text-amber-400 shrink-0" />
+            <div
+              className={`flex items-center gap-2 text-xs font-bold ${
+                isLight ? "text-emerald-800" : "text-emerald-400"
+              }`}
+            >
+              <Award className="w-4 h-4 text-amber-500 shrink-0" />
               <span className="truncate">
                 {lifeStats.lifetime_saved_fmt || "0 B"} ({lifeStats.total_files_compressed || 0})
               </span>
             </div>
             {batchState.session_saved_pct > 0 && (
-              <div className="mt-1 text-[11px] font-semibold text-amber-300/90 truncate">
+              <div
+                className={`mt-1 text-xs font-semibold truncate ${
+                  isLight ? "text-amber-700" : "text-amber-300/90"
+                }`}
+              >
                 {t("footer_session", {
                   saved: batchState.session_saved_fmt,
                   percent: batchState.session_saved_pct,
@@ -727,9 +790,13 @@ export default function SawItStudioApp() {
             href={appState?.support_info?.primary_url || "https://saweria.co/sawit"}
             target="_blank"
             rel="noreferrer"
-            className="w-full py-2.5 px-3 rounded-lg bg-white text-zinc-950 hover:bg-gradient-to-r hover:from-emerald-400 hover:to-teal-300 font-bold text-xs tracking-wider uppercase flex items-center justify-center gap-2 shadow-lg transition-all duration-200 hover:scale-[1.01]"
+            className={`w-full py-2.5 px-3.5 rounded-lg font-heading font-bold text-xs tracking-wider uppercase flex items-center justify-center gap-2 shadow-md transition-all duration-200 hover:scale-[1.01] ${
+              isLight
+                ? "bg-slate-900 text-white hover:bg-emerald-600"
+                : "bg-white text-zinc-950 hover:bg-gradient-to-r hover:from-emerald-400 hover:to-teal-300"
+            }`}
           >
-            <Coffee className="w-4 h-4 stroke-[2.5]" />
+            <Coffee className="w-4 h-4 stroke-[2.5] shrink-0" />
             <span className="truncate">{t("btn_support")}</span>
           </a>
         </div>
@@ -741,34 +808,54 @@ export default function SawItStudioApp() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Minimalist Header Bar */}
         <header
-          className={`h-14 shrink-0 px-6 flex items-center justify-between border-b ${
+          className={`h-16 shrink-0 px-6 flex items-center justify-between border-b transition-colors ${
             isLight
-              ? "bg-white/80 border-slate-200"
-              : "bg-[#0e1015]/80 backdrop-blur-md border-[#232733]"
+              ? "bg-white/90 backdrop-blur-md border-slate-200"
+              : "bg-[#0e1015]/85 backdrop-blur-md border-[#232733]"
           }`}
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="px-2.5 py-1 rounded-md text-[11px] font-bold tracking-widest uppercase bg-zinc-800/90 text-zinc-100 border border-zinc-700/80">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <span
+              className={`px-3 py-1 rounded-md text-xs font-heading font-bold tracking-widest uppercase border ${
+                isLight
+                  ? "bg-slate-900 text-white border-slate-800"
+                  : "bg-zinc-800/90 text-zinc-100 border-zinc-700/80"
+              }`}
+            >
               {activeNav.toUpperCase().replace("_", " ")}
             </span>
-            <p className="text-xs text-zinc-400 truncate hidden md:block">
+            <p
+              className={`text-sm font-medium truncate hidden md:block ${
+                isLight ? "text-slate-600" : "text-zinc-400"
+              }`}
+            >
               {t("app_tagline")}
             </p>
           </div>
 
           <div className="flex items-center gap-2.5">
             {/* GPU Hardware Acceleration Pill */}
-            <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-lg bg-gradient-to-r from-emerald-500/15 to-teal-500/10 border border-emerald-500/35 text-emerald-300 text-xs font-semibold">
-              <HardDrive className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="truncate max-w-[260px]">{hwBadge}</span>
+            <div
+              className={`hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-lg border text-xs font-bold ${
+                isLight
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-800"
+                  : "bg-gradient-to-r from-emerald-500/15 to-teal-500/10 border-emerald-500/35 text-emerald-300"
+              }`}
+            >
+              <HardDrive className="w-4 h-4 text-emerald-500 shrink-0" />
+              <span className="truncate max-w-[270px]">{hwBadge}</span>
             </div>
 
             {/* About Button */}
             <button
               onClick={() => setAboutModalOpen(true)}
-              className="px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-1.5 transition-all"
+              className={`px-3.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                isLight
+                  ? "bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-800"
+                  : "bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/30 text-amber-300"
+              }`}
             >
-              <Gem className="w-3.5 h-3.5 text-amber-400" />
+              <Gem className="w-4 h-4 text-amber-500" />
               <span>{t("btn_about_support")}</span>
             </button>
 
@@ -777,23 +864,31 @@ export default function SawItStudioApp() {
               onClick={() =>
                 updateSetting({ theme: isLight ? "dark" : "light" })
               }
-              className="p-1.5 rounded-lg bg-zinc-800/80 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 transition-all"
+              className={`p-2 rounded-lg border transition-all cursor-pointer ${
+                isLight
+                  ? "bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800"
+                  : "bg-zinc-800/80 hover:bg-zinc-700 border-zinc-700 text-zinc-200"
+              }`}
               title={t("btn_theme_toggle")}
             >
               {isLight ? (
-                <Moon className="w-4 h-4 text-amber-400" />
+                <Moon className="w-4 h-4 text-slate-700" />
               ) : (
-                <Sun className="w-4 h-4 text-emerald-400" />
+                <Sun className="w-4 h-4 text-amber-400" />
               )}
             </button>
 
             {/* 6-Language Live Switcher */}
             <div className="relative flex items-center">
-              <Globe className="w-3.5 h-3.5 text-emerald-400 absolute left-2.5 pointer-events-none" />
+              <Globe className="w-4 h-4 text-emerald-500 absolute left-3 pointer-events-none" />
               <select
                 value={appState?.language || "id"}
                 onChange={(e) => updateSetting({}, undefined, e.target.value)}
-                className="pl-8 pr-6 py-1.5 rounded-lg bg-zinc-900/90 hover:border-emerald-500/60 border border-zinc-700/90 text-xs font-semibold text-zinc-200 focus:outline-none focus:border-emerald-500 transition-colors cursor-pointer"
+                className={`pl-9 pr-7 py-1.5 rounded-lg border text-xs font-bold focus:outline-none transition-colors cursor-pointer ${
+                  isLight
+                    ? "bg-white hover:border-emerald-500 border-slate-300 text-slate-800"
+                    : "bg-zinc-900/90 hover:border-emerald-500/60 border-zinc-700/90 text-zinc-200"
+                }`}
               >
                 {Object.entries(
                   appState?.supported_languages || {
@@ -801,7 +896,7 @@ export default function SawItStudioApp() {
                     en: "[US] English (US)",
                   }
                 ).map(([code, label]) => (
-                  <option key={code} value={code} className="bg-zinc-900 text-zinc-100">
+                  <option key={code} value={code} className={optionCls}>
                     {String(label)}
                   </option>
                 ))}
@@ -820,24 +915,44 @@ export default function SawItStudioApp() {
           {activeNav === "home" && (
             <div className="max-w-6xl mx-auto space-y-6 animate-fadeIn">
               {/* Hero Header */}
-              <div className="space-y-2 pt-2">
-                <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-                  <span className="bg-gradient-to-r from-white via-zinc-100 to-emerald-400 bg-clip-text text-transparent">
+              <div className="space-y-2.5 pt-2">
+                <h1 className="text-3xl sm:text-4xl font-extrabold font-heading tracking-tight">
+                  <span
+                    className={
+                      isLight
+                        ? "bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-600 bg-clip-text text-transparent"
+                        : "bg-gradient-to-r from-white via-zinc-100 to-emerald-400 bg-clip-text text-transparent"
+                    }
+                  >
                     {t("hero_title")}
                   </span>
                 </h1>
-                <p className="text-sm text-zinc-400 max-w-2xl">
+                <p
+                  className={`text-base max-w-3xl ${
+                    isLight ? "text-slate-600" : "text-zinc-400"
+                  }`}
+                >
                   {t("hero_subtitle")}
                 </p>
               </div>
 
               {/* Section Divider */}
-              <div className="pt-2 border-b border-[#252936] pb-2 flex items-center justify-between">
-                <span className="text-[11px] font-bold tracking-[0.16em] uppercase text-zinc-400">
+              <div
+                className={`pt-2 border-b pb-2.5 flex items-center justify-between ${dividerCls}`}
+              >
+                <span
+                  className={`text-xs font-heading font-bold tracking-[0.16em] uppercase ${
+                    isLight ? "text-slate-500" : "text-zinc-400"
+                  }`}
+                >
                   COMPRESS &amp; CONVERT STUDIO
                 </span>
-                <span className="text-[11px] text-emerald-400 font-medium flex items-center gap-1">
-                  <ShieldCheck className="w-3.5 h-3.5" /> 100% Local &amp; Offline Engine
+                <span
+                  className={`text-xs font-semibold flex items-center gap-1.5 ${
+                    isLight ? "text-emerald-700" : "text-emerald-400"
+                  }`}
+                >
+                  <ShieldCheck className="w-4 h-4" /> 100% Local &amp; Offline Engine
                 </span>
               </div>
 
@@ -848,7 +963,8 @@ export default function SawItStudioApp() {
                   desc={t("card_compress_desc")}
                   badge="CORE"
                   accent="emerald"
-                  icon={<Bolt className="w-5 h-5 text-emerald-400" />}
+                  isLight={isLight}
+                  icon={<Bolt className="w-5 h-5 text-emerald-500" />}
                   onClick={() => setActiveNav("compress")}
                 />
                 <BentoCard
@@ -856,7 +972,8 @@ export default function SawItStudioApp() {
                   desc={t("card_video_desc")}
                   badge="GPU"
                   accent="purple"
-                  icon={<Film className="w-5 h-5 text-purple-400" />}
+                  isLight={isLight}
+                  icon={<Film className="w-5 h-5 text-purple-500" />}
                   onClick={() => navigateToStudio("conv_video", "mp4")}
                 />
                 <BentoCard
@@ -864,7 +981,8 @@ export default function SawItStudioApp() {
                   desc={t("card_image_desc")}
                   badge="ICO"
                   accent="sky"
-                  icon={<ImageIcon className="w-5 h-5 text-sky-400" />}
+                  isLight={isLight}
+                  icon={<ImageIcon className="w-5 h-5 text-sky-500" />}
                   onClick={() => navigateToStudio("conv_image", "webp")}
                 />
                 <BentoCard
@@ -872,7 +990,8 @@ export default function SawItStudioApp() {
                   desc={t("card_pdf_merge_desc")}
                   badge="STUDIO"
                   accent="rose"
-                  icon={<FileText className="w-5 h-5 text-rose-400" />}
+                  isLight={isLight}
+                  icon={<FileText className="w-5 h-5 text-rose-500" />}
                   onClick={() => navigateToStudio("conv_pdf", "merge_pdf")}
                 />
                 <BentoCard
@@ -880,7 +999,8 @@ export default function SawItStudioApp() {
                   desc={t("card_pdf_img_desc")}
                   badge="NEW"
                   accent="teal"
-                  icon={<Layers className="w-5 h-5 text-teal-400" />}
+                  isLight={isLight}
+                  icon={<Layers className="w-5 h-5 text-teal-500" />}
                   onClick={() => navigateToStudio("conv_pdf", "images_to_single_pdf")}
                 />
                 <BentoCard
@@ -888,7 +1008,8 @@ export default function SawItStudioApp() {
                   desc={t("card_office_desc")}
                   badge="DOCX"
                   accent="amber"
-                  icon={<FileSpreadsheet className="w-5 h-5 text-amber-400" />}
+                  isLight={isLight}
+                  icon={<FileSpreadsheet className="w-5 h-5 text-amber-500" />}
                   onClick={() => navigateToStudio("conv_office", "pdf_to_docx")}
                 />
               </div>
@@ -901,28 +1022,28 @@ export default function SawItStudioApp() {
           {activeNav === "compress" && (
             <div className="h-full flex flex-col gap-4">
               {/* Top Control Card (2 Tidy Rows) */}
-              <div className="p-4 rounded-xl bg-[#151821]/90 border border-[#252936] space-y-3 shadow-lg">
+              <div className={`p-4 rounded-xl border space-y-3.5 ${cardCls}`}>
                 {/* Row 1: Profile | Output Location | Custom Folder | Skip Compressed */}
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-zinc-300">
+                    <span className={`text-sm font-semibold ${labelMutedCls}`}>
                       {t("lbl_profile")}
                     </span>
                     <select
                       value={settings.active_profile || "default_public"}
                       onChange={(e) => updateSetting({}, e.target.value)}
-                      className="px-3 py-1.5 rounded-lg bg-[#1c202b] border border-zinc-700/80 hover:border-emerald-500/60 text-xs font-medium text-zinc-100 focus:outline-none"
+                      className={`px-3 py-1.5 rounded-lg border text-sm font-medium focus:outline-none ${inputCls}`}
                     >
-                      <option value="default_public">{t("profile_default_public")}</option>
-                      <option value="high_quality">{t("profile_high_quality")}</option>
-                      <option value="balanced">{t("profile_balanced")}</option>
-                      <option value="extreme">{t("profile_extreme")}</option>
-                      <option value="production">{t("profile_production")}</option>
+                      <option value="default_public" className={optionCls}>{t("profile_default_public")}</option>
+                      <option value="high_quality" className={optionCls}>{t("profile_high_quality")}</option>
+                      <option value="balanced" className={optionCls}>{t("profile_balanced")}</option>
+                      <option value="extreme" className={optionCls}>{t("profile_extreme")}</option>
+                      <option value="production" className={optionCls}>{t("profile_production")}</option>
                     </select>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-zinc-300">
+                    <span className={`text-sm font-semibold ${labelMutedCls}`}>
                       {t("lbl_output_mode")}
                     </span>
                     <select
@@ -934,32 +1055,32 @@ export default function SawItStudioApp() {
                           triggerNativeBrowse("output_dir");
                         }
                       }}
-                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold focus:outline-none transition-colors ${
+                      className={`px-3 py-1.5 rounded-lg border text-sm font-semibold focus:outline-none transition-colors ${
                         settings.output_mode === "overwrite"
-                          ? "bg-rose-500/15 border-rose-500 text-rose-300"
-                          : "bg-[#1c202b] border-zinc-700/80 hover:border-emerald-500/60 text-zinc-100"
+                          ? "bg-rose-500/15 border-rose-500 text-rose-600 dark:text-rose-300"
+                          : inputCls
                       }`}
                     >
-                      <option value="safe_copy">{t("mode_safe_copy")}</option>
-                      <option value="custom_folder">{t("mode_custom_folder")}</option>
-                      <option value="overwrite">{t("mode_overwrite")}</option>
+                      <option value="safe_copy" className={optionCls}>{t("mode_safe_copy")}</option>
+                      <option value="custom_folder" className={optionCls}>{t("mode_custom_folder")}</option>
+                      <option value="overwrite" className={optionCls}>{t("mode_overwrite")}</option>
                     </select>
                   </div>
 
                   {settings.output_mode === "custom_folder" && (
-                    <div className="flex items-center gap-1.5 flex-1 min-w-[240px]">
+                    <div className="flex items-center gap-2 flex-1 min-w-[240px]">
                       <input
                         type="text"
                         readOnly
                         value={settings.custom_output_dir || ""}
                         placeholder={t("placeholder_out_dir")}
-                        className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#11131a] border border-zinc-700 text-xs text-zinc-200"
+                        className={`flex-1 px-3 py-1.5 rounded-lg border text-sm ${inputCls}`}
                       />
                       <button
                         onClick={() => triggerNativeBrowse("output_dir")}
-                        className="px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-xs font-semibold flex items-center gap-1"
+                        className="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-600 dark:text-sky-300 text-sm font-semibold flex items-center gap-1.5"
                       >
-                        <FolderPlus className="w-3.5 h-3.5" />
+                        <FolderPlus className="w-4 h-4" />
                         <span>{t("btn_browse_out")}</span>
                       </button>
                       {settings.custom_output_dir && (
@@ -967,16 +1088,16 @@ export default function SawItStudioApp() {
                           onClick={() =>
                             openInExplorer(settings.custom_output_dir, false)
                           }
-                          className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1"
+                          className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-600 dark:text-emerald-300 text-sm font-semibold flex items-center gap-1.5"
                         >
-                          <ExternalLink className="w-3.5 h-3.5" />
+                          <ExternalLink className="w-4 h-4" />
                           <span>{t("btn_open_out")}</span>
                         </button>
                       )}
                     </div>
                   )}
 
-                  <label className="ml-auto flex items-center gap-2 text-xs font-medium text-zinc-300 cursor-pointer">
+                  <label className={`ml-auto flex items-center gap-2 text-sm font-medium cursor-pointer ${labelMutedCls}`}>
                     <input
                       type="checkbox"
                       checked={settings.skip_already_compressed ?? true}
@@ -989,12 +1110,12 @@ export default function SawItStudioApp() {
                   </label>
                 </div>
 
-                <div className="border-t border-[#252936]" />
+                <div className={`border-t ${dividerCls}`} />
 
                 {/* Row 2: Active Category Filters | Min Size Filter */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-4">
-                    <span className="text-xs font-semibold text-zinc-300">
+                    <span className={`text-sm font-semibold ${labelMutedCls}`}>
                       {t("lbl_categories")}
                     </span>
                     {(
@@ -1008,7 +1129,7 @@ export default function SawItStudioApp() {
                     ).map(([catKey, label]) => (
                       <label
                         key={catKey}
-                        className="flex items-center gap-1.5 text-xs font-medium text-zinc-200 cursor-pointer hover:text-emerald-300 transition-colors"
+                        className="flex items-center gap-2 text-sm font-medium cursor-pointer hover:text-emerald-500 transition-colors"
                       >
                         <input
                           type="checkbox"
@@ -1026,7 +1147,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-zinc-300">
+                    <span className={`text-sm font-semibold ${labelMutedCls}`}>
                       {t("lbl_min_size")}
                     </span>
                     <input
@@ -1039,27 +1160,27 @@ export default function SawItStudioApp() {
                           min_file_size_kb: Math.max(0, Number(e.target.value)),
                         })
                       }
-                      className="w-24 px-2.5 py-1 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs font-semibold text-zinc-100 focus:outline-none focus:border-emerald-500"
+                      className={`w-24 px-3 py-1 rounded-lg border text-sm font-semibold focus:outline-none ${inputCls}`}
                     />
                   </div>
                 </div>
               </div>
 
               {/* Action Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => triggerNativeBrowse("files", false)}
-                    className="px-3 py-2 rounded-lg bg-[#181c26] hover:bg-[#222736] border border-zinc-700/80 hover:border-emerald-500/60 text-xs font-semibold flex items-center gap-1.5 transition-all"
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${secBtnCls}`}
                   >
-                    <FilePlus2 className="w-4 h-4 text-emerald-400" />
+                    <FilePlus2 className="w-4 h-4 text-emerald-500" />
                     <span>{t("btn_add_files")}</span>
                   </button>
                   <button
                     onClick={() => triggerNativeBrowse("folder", false)}
-                    className="px-3 py-2 rounded-lg bg-[#181c26] hover:bg-[#222736] border border-zinc-700/80 hover:border-amber-500/60 text-xs font-semibold flex items-center gap-1.5 transition-all"
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${secBtnCls}`}
                   >
-                    <FolderPlus className="w-4 h-4 text-amber-400" />
+                    <FolderPlus className="w-4 h-4 text-amber-500" />
                     <span>{t("btn_add_folder")}</span>
                   </button>
                   <button
@@ -1067,22 +1188,22 @@ export default function SawItStudioApp() {
                     onClick={() =>
                       performQueueAction("remove_selected", selectedIds)
                     }
-                    className="px-3 py-2 rounded-lg bg-[#181c26] hover:bg-rose-500/15 disabled:opacity-40 border border-zinc-700/80 hover:border-rose-500/50 text-xs font-semibold flex items-center gap-1.5 transition-all"
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 transition-all disabled:opacity-40 cursor-pointer ${secBtnCls}`}
                   >
-                    <UserMinus className="w-4 h-4 text-rose-400" />
+                    <UserMinus className="w-4 h-4 text-rose-500" />
                     <span>{t("btn_remove_selected")}</span>
                   </button>
                   <button
                     disabled={queue.length === 0}
                     onClick={() => performQueueAction("clear_all")}
-                    className="px-3 py-2 rounded-lg bg-[#181c26] hover:bg-rose-500/20 disabled:opacity-40 border border-zinc-700/80 hover:border-rose-500/50 text-xs font-semibold flex items-center gap-1.5 transition-all"
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 transition-all disabled:opacity-40 cursor-pointer ${secBtnCls}`}
                   >
-                    <Trash2 className="w-4 h-4 text-rose-400" />
+                    <Trash2 className="w-4 h-4 text-rose-500" />
                     <span>{t("btn_clear_queue")}</span>
                   </button>
 
                   {queue.length > 0 && (
-                    <span className="pl-2 text-xs font-bold text-emerald-400">
+                    <span className="pl-2 text-sm font-bold text-emerald-500">
                       {t("lbl_selected_count", {
                         selected: selectedIds.length,
                         total: queue.length,
@@ -1095,7 +1216,7 @@ export default function SawItStudioApp() {
                   <button
                     disabled={batchState.is_running || queue.length === 0}
                     onClick={() => requestStartBatch(null)}
-                    className="px-5 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 disabled:opacity-40 text-zinc-950 font-extrabold text-xs tracking-wide flex items-center gap-2 shadow-lg shadow-emerald-500/20 transition-all hover:scale-[1.01]"
+                    className="px-5 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 disabled:opacity-40 text-zinc-950 font-heading font-extrabold text-sm tracking-wide flex items-center gap-2 shadow-lg shadow-emerald-500/20 transition-all hover:scale-[1.01] cursor-pointer"
                   >
                     <Bolt className="w-4 h-4 fill-zinc-950" />
                     <span>{t("btn_start")}</span>
@@ -1105,16 +1226,16 @@ export default function SawItStudioApp() {
                     onClick={() =>
                       controlBatch(batchState.is_paused ? "resume" : "pause")
                     }
-                    className="px-3 py-2 rounded-lg bg-[#181c26] hover:bg-[#232836] disabled:opacity-40 border border-zinc-700 text-xs font-semibold flex items-center gap-1.5"
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 disabled:opacity-40 ${secBtnCls}`}
                   >
                     {batchState.is_paused ? (
                       <>
-                        <Play className="w-3.5 h-3.5 text-emerald-400" />
+                        <Play className="w-4 h-4 text-emerald-500" />
                         <span>{t("btn_resume")}</span>
                       </>
                     ) : (
                       <>
-                        <Pause className="w-3.5 h-3.5 text-amber-400" />
+                        <Pause className="w-4 h-4 text-amber-500" />
                         <span>{t("btn_pause")}</span>
                       </>
                     )}
@@ -1122,9 +1243,9 @@ export default function SawItStudioApp() {
                   <button
                     disabled={!batchState.is_running}
                     onClick={() => controlBatch("cancel")}
-                    className="px-3 py-2 rounded-lg bg-[#181c26] hover:bg-rose-500/20 disabled:opacity-40 border border-zinc-700 text-xs font-semibold flex items-center gap-1.5"
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 disabled:opacity-40 ${secBtnCls}`}
                   >
-                    <Square className="w-3.5 h-3.5 text-rose-400" />
+                    <Square className="w-4 h-4 text-rose-500" />
                     <span>{t("btn_cancel")}</span>
                   </button>
                 </div>
@@ -1142,20 +1263,34 @@ export default function SawItStudioApp() {
                   onClick={() => triggerNativeBrowse("files", false)}
                   className={`flex-1 min-h-[260px] rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-8 text-center cursor-pointer transition-all duration-300 ${
                     isDragging
-                      ? "border-amber-400 bg-amber-500/10 scale-[0.995]"
+                      ? "border-amber-500 bg-amber-500/10 scale-[0.995]"
+                      : isLight
+                      ? "border-emerald-500/50 hover:border-emerald-600 bg-white/80 hover:bg-emerald-50/50 shadow-xs"
                       : "border-emerald-500/40 hover:border-emerald-400 bg-gradient-to-b from-[#151923]/80 to-[#11141c]/80 hover:bg-emerald-500/[0.04]"
                   }`}
                 >
                   <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/30 flex items-center justify-center mb-4 shadow-xl shadow-emerald-500/10">
-                    <CloudUpload className="w-8 h-8 text-emerald-400" />
+                    <CloudUpload className="w-8 h-8 text-emerald-500" />
                   </div>
-                  <h3 className="text-lg font-bold text-emerald-300 mb-1">
+                  <h3
+                    className={`text-xl font-bold font-heading mb-1.5 ${
+                      isLight ? "text-emerald-700" : "text-emerald-300"
+                    }`}
+                  >
                     {t("drop_title")}
                   </h3>
-                  <p className="text-xs text-zinc-400 max-w-lg mb-2">
+                  <p
+                    className={`text-sm max-w-lg mb-2 ${
+                      isLight ? "text-slate-600" : "text-zinc-400"
+                    }`}
+                  >
                     {t("drop_subtitle")}
                   </p>
-                  <p className="text-[11px] text-zinc-500 max-w-md">
+                  <p
+                    className={`text-xs max-w-md ${
+                      isLight ? "text-slate-500" : "text-zinc-500"
+                    }`}
+                  >
                     {t("empty_queue_hint")}
                   </p>
                 </div>
@@ -1170,22 +1305,34 @@ export default function SawItStudioApp() {
                     onDragLeave={() => setIsDragging(false)}
                     onDrop={(e) => handleDropFiles(e, false)}
                     onClick={() => triggerNativeBrowse("files", false)}
-                    className="py-2.5 px-4 rounded-xl border border-dashed border-emerald-500/40 hover:border-emerald-400 bg-emerald-500/[0.04] hover:bg-emerald-500/[0.09] flex items-center justify-center gap-2.5 cursor-pointer transition-all"
+                    className={`py-2.5 px-4 rounded-xl border border-dashed flex items-center justify-center gap-2.5 cursor-pointer transition-all ${
+                      isLight
+                        ? "border-emerald-500/60 bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-800"
+                        : "border-emerald-500/40 hover:border-emerald-400 bg-emerald-500/[0.04] hover:bg-emerald-500/[0.09] text-emerald-300"
+                    }`}
                   >
-                    <CloudUpload className="w-4 h-4 text-emerald-400" />
-                    <span className="text-xs font-bold text-emerald-300">
-                      {t("drop_title")}
-                    </span>
+                    <CloudUpload className="w-4 h-4 text-emerald-500" />
+                    <span className="text-sm font-bold">{t("drop_title")}</span>
                   </div>
 
                   {/* Queue Table with Header Checkbox & Per-Row Checkboxes */}
                   <div
                     onDragOver={(e) => e.preventDefault()}
                     onDrop={(e) => handleDropFiles(e, false)}
-                    className="flex-1 overflow-auto rounded-xl border border-[#252936] bg-[#141720]/90"
+                    className={`flex-1 overflow-auto rounded-xl border ${
+                      isLight
+                        ? "bg-white border-slate-200 shadow-xs"
+                        : "bg-[#141720]/90 border-[#252936]"
+                    }`}
                   >
-                    <table className="w-full text-left border-collapse text-xs">
-                      <thead className="sticky top-0 z-10 bg-[#191d28] border-b border-[#282d3e] text-zinc-300 uppercase text-[11px] font-bold tracking-wider">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead
+                        className={`sticky top-0 z-10 border-b uppercase text-xs font-heading font-bold tracking-wider ${
+                          isLight
+                            ? "bg-slate-100 border-slate-200 text-slate-700"
+                            : "bg-[#191d28] border-[#282d3e] text-zinc-300"
+                        }`}
+                      >
                         <tr>
                           <th className="py-3 px-3 w-10 text-center">
                             <input
@@ -1203,7 +1350,11 @@ export default function SawItStudioApp() {
                           <th className="py-3 px-3">{t("col_status")}</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#1f2330]">
+                      <tbody
+                        className={`divide-y ${
+                          isLight ? "divide-slate-100" : "divide-[#1f2330]"
+                        }`}
+                      >
                         {queue.map((item) => {
                           const isSel = selectedIds.includes(item.id);
                           return (
@@ -1225,7 +1376,11 @@ export default function SawItStudioApp() {
                               }}
                               className={`cursor-pointer transition-colors ${
                                 isSel
-                                  ? "bg-emerald-500/20 hover:bg-emerald-500/25 font-medium"
+                                  ? isLight
+                                    ? "bg-emerald-500/15 hover:bg-emerald-500/20 font-semibold"
+                                    : "bg-emerald-500/20 hover:bg-emerald-500/25 font-medium"
+                                  : isLight
+                                  ? "hover:bg-slate-50"
                                   : "hover:bg-white/[0.04]"
                               }`}
                             >
@@ -1240,22 +1395,22 @@ export default function SawItStudioApp() {
                                   className="w-4 h-4 rounded accent-emerald-500 cursor-pointer"
                                 />
                               </td>
-                              <td className="py-2.5 px-3 flex items-center gap-2 text-zinc-100">
+                              <td className="py-2.5 px-3 flex items-center gap-2.5 font-medium">
                                 {renderCatIcon(item.category)}
                                 <span className="truncate max-w-md">
                                   {item.file_name}
                                 </span>
                               </td>
-                              <td className="py-2.5 px-3 uppercase font-semibold text-zinc-400">
+                              <td
+                                className={`py-2.5 px-3 uppercase font-semibold text-xs ${
+                                  isLight ? "text-slate-500" : "text-zinc-400"
+                                }`}
+                              >
                                 {item.category}
                               </td>
-                              <td className="py-2.5 px-3 text-zinc-300">
-                                {item.orig_size_fmt}
-                              </td>
-                              <td className="py-2.5 px-3 text-zinc-200">
-                                {item.new_size_fmt}
-                              </td>
-                              <td className="py-2.5 px-3 font-semibold text-emerald-400">
+                              <td className="py-2.5 px-3">{item.orig_size_fmt}</td>
+                              <td className="py-2.5 px-3">{item.new_size_fmt}</td>
+                              <td className="py-2.5 px-3 font-bold text-emerald-600 dark:text-emerald-400">
                                 {item.saved_fmt}
                               </td>
                               <td className="py-2.5 px-3">
@@ -1275,12 +1430,24 @@ export default function SawItStudioApp() {
               )}
 
               {/* Large Prominent Animated Gradient Progress Bar */}
-              <div className="h-7 rounded-xl bg-[#161922] border border-[#262b38] overflow-hidden relative flex items-center justify-center shadow-inner">
+              <div
+                className={`h-8 rounded-xl border overflow-hidden relative flex items-center justify-center shadow-inner ${
+                  isLight
+                    ? "bg-slate-200 border-slate-300"
+                    : "bg-[#161922] border-[#262b38]"
+                }`}
+              >
                 <div
                   className="absolute left-0 top-0 bottom-0 progress-gradient-animated transition-all duration-300"
                   style={{ width: `${batchState.progress_pct || 0}%` }}
                 />
-                <span className="relative z-10 text-xs font-extrabold tracking-wider text-white drop-shadow">
+                <span
+                  className={`relative z-10 text-xs font-heading font-extrabold tracking-wider ${
+                    isLight && (batchState.progress_pct || 0) < 48
+                      ? "text-slate-800"
+                      : "text-white drop-shadow"
+                  }`}
+                >
                   {batchState.progress_pct || 0}%
                 </span>
               </div>
@@ -1296,10 +1463,10 @@ export default function SawItStudioApp() {
             activeNav === "conv_office") && (
             <div className="h-full flex flex-col gap-4 animate-fadeIn">
               {/* Top Converter Config Bar */}
-              <div className="p-4 rounded-xl bg-[#151821]/90 border border-[#252936] space-y-3 shadow-lg">
-                <div className="flex flex-wrap items-center gap-3">
+              <div className={`p-4 rounded-xl border space-y-3 ${cardCls}`}>
+                <div className="flex flex-wrap items-center gap-3.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-zinc-300">
+                    <span className={`text-sm font-semibold ${labelMutedCls}`}>
                       {t("conv_lbl_tool")}
                     </span>
                     <select
@@ -1309,33 +1476,37 @@ export default function SawItStudioApp() {
                         setStudioMode(m);
                         setStudioTarget(STUDIO_TARGETS[m]?.[0]?.code || "mp4");
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs font-semibold text-zinc-100"
+                      className={`px-3 py-1.5 rounded-lg border text-sm font-semibold ${inputCls}`}
                     >
-                      <option value="video_audio">{t("nav_conv_video")}</option>
-                      <option value="image_icon">{t("nav_conv_image")}</option>
-                      <option value="pdf_toolkit">{t("nav_conv_pdf")}</option>
-                      <option value="office_pdf">{t("nav_conv_office")}</option>
+                      <option value="video_audio" className={optionCls}>{t("nav_conv_video")}</option>
+                      <option value="image_icon" className={optionCls}>{t("nav_conv_image")}</option>
+                      <option value="pdf_toolkit" className={optionCls}>{t("nav_conv_pdf")}</option>
+                      <option value="office_pdf" className={optionCls}>{t("nav_conv_office")}</option>
                     </select>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-zinc-300">
+                    <span className={`text-sm font-semibold ${labelMutedCls}`}>
                       {t("conv_lbl_target")}
                     </span>
                     <select
                       value={studioTarget}
                       onChange={(e) => setStudioTarget(e.target.value)}
-                      className="px-3 py-1.5 rounded-lg bg-[#1c202b] border border-emerald-500/40 text-xs font-semibold text-emerald-300"
+                      className={`px-3 py-1.5 rounded-lg border text-sm font-bold ${
+                        isLight
+                          ? "bg-emerald-50 border-emerald-400 text-emerald-900"
+                          : "bg-[#1c202b] border-emerald-500/40 text-emerald-300"
+                      }`}
                     >
                       {(STUDIO_TARGETS[studioMode] || []).map((opt) => (
-                        <option key={opt.code} value={opt.code}>
+                        <option key={opt.code} value={opt.code} className={optionCls}>
                           {opt.label}
                         </option>
                       ))}
                     </select>
                   </div>
 
-                  <label className="ml-auto flex items-center gap-2 text-xs font-medium text-zinc-200 cursor-pointer">
+                  <label className={`ml-auto flex items-center gap-2 text-sm font-medium cursor-pointer ${labelMutedCls}`}>
                     <input
                       type="checkbox"
                       checked={studioAlsoCompress}
@@ -1348,12 +1519,12 @@ export default function SawItStudioApp() {
 
                 {/* Context-sensitive Row for PDF Page Range / DPI / Merged Filename */}
                 {(studioMode === "pdf_toolkit" || studioMode === "office_pdf") && (
-                  <div className="pt-2 border-t border-[#252936] flex flex-wrap items-center gap-4">
+                  <div className={`pt-2.5 border-t flex flex-wrap items-center gap-4 ${dividerCls}`}>
                     {["pdf_to_jpg", "pdf_to_png", "split_extract", "pdf_to_docx"].includes(
                       studioTarget
                     ) && (
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-zinc-300">
+                        <span className={`text-sm font-semibold ${labelMutedCls}`}>
                           {t("conv_lbl_pages")}
                         </span>
                         <input
@@ -1361,7 +1532,7 @@ export default function SawItStudioApp() {
                           value={studioPages}
                           onChange={(e) => setStudioPages(e.target.value)}
                           placeholder="all, 1-3, 5"
-                          className="w-32 px-2.5 py-1 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs text-zinc-100"
+                          className={`w-36 px-3 py-1 rounded-lg border text-sm ${inputCls}`}
                         />
                       </div>
                     )}
@@ -1373,31 +1544,31 @@ export default function SawItStudioApp() {
                       "pdf_to_png",
                     ].includes(studioTarget) && (
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-zinc-300">
+                        <span className={`text-sm font-semibold ${labelMutedCls}`}>
                           {t("conv_lbl_dpi")}
                         </span>
                         <select
                           value={studioDpiLayout}
                           onChange={(e) => setStudioDpiLayout(e.target.value)}
-                          className="px-3 py-1 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs text-zinc-100"
+                          className={`px-3 py-1 rounded-lg border text-sm ${inputCls}`}
                         >
-                          <option value="fit_150">Fit to Image Size / 150 DPI</option>
-                          <option value="a4_p_300">A4 Portrait / 300 DPI (High)</option>
-                          <option value="a4_l">A4 Landscape</option>
+                          <option value="fit_150" className={optionCls}>Fit to Image Size / 150 DPI</option>
+                          <option value="a4_p_300" className={optionCls}>A4 Portrait / 300 DPI (High)</option>
+                          <option value="a4_l" className={optionCls}>A4 Landscape</option>
                         </select>
                       </div>
                     )}
 
                     {["merge_pdf", "images_to_single_pdf"].includes(studioTarget) && (
                       <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-zinc-300">
+                        <span className={`text-sm font-semibold ${labelMutedCls}`}>
                           {t("conv_out_filename")}
                         </span>
                         <input
                           type="text"
                           value={studioMergedName}
                           onChange={(e) => setStudioMergedName(e.target.value)}
-                          className="w-56 px-2.5 py-1 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs text-zinc-100"
+                          className={`w-60 px-3 py-1 rounded-lg border text-sm ${inputCls}`}
                         />
                       </div>
                     )}
@@ -1406,34 +1577,34 @@ export default function SawItStudioApp() {
               </div>
 
               {/* Converter Toolbar */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => triggerNativeBrowse("files", true)}
-                    className="px-3 py-2 rounded-lg bg-[#181c26] hover:bg-[#222736] border border-zinc-700 text-xs font-semibold flex items-center gap-1.5"
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 cursor-pointer ${secBtnCls}`}
                   >
-                    <FilePlus2 className="w-4 h-4 text-emerald-400" />
+                    <FilePlus2 className="w-4 h-4 text-emerald-500" />
                     <span>{t("btn_add_files")}</span>
                   </button>
                   <button
                     onClick={() => triggerNativeBrowse("folder", true)}
-                    className="px-3 py-2 rounded-lg bg-[#181c26] hover:bg-[#222736] border border-zinc-700 text-xs font-semibold flex items-center gap-1.5"
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 cursor-pointer ${secBtnCls}`}
                   >
-                    <FolderPlus className="w-4 h-4 text-amber-400" />
+                    <FolderPlus className="w-4 h-4 text-amber-500" />
                     <span>{t("btn_add_folder")}</span>
                   </button>
                   <button
                     onClick={() => moveConverterItem(-1)}
-                    className="px-3 py-2 rounded-lg bg-[#181c26] hover:bg-[#222736] border border-zinc-700 text-xs font-semibold flex items-center gap-1"
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 cursor-pointer ${secBtnCls}`}
                   >
-                    <ArrowUp className="w-3.5 h-3.5 text-sky-400" />
+                    <ArrowUp className="w-4 h-4 text-sky-500" />
                     <span>{t("conv_btn_up")}</span>
                   </button>
                   <button
                     onClick={() => moveConverterItem(1)}
-                    className="px-3 py-2 rounded-lg bg-[#181c26] hover:bg-[#222736] border border-zinc-700 text-xs font-semibold flex items-center gap-1"
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 cursor-pointer ${secBtnCls}`}
                   >
-                    <ArrowDown className="w-3.5 h-3.5 text-sky-400" />
+                    <ArrowDown className="w-4 h-4 text-sky-500" />
                     <span>{t("conv_btn_down")}</span>
                   </button>
                   <button
@@ -1443,9 +1614,9 @@ export default function SawItStudioApp() {
                       );
                       setStudioSelectedIdx([]);
                     }}
-                    className="px-3 py-2 rounded-lg bg-[#181c26] hover:bg-rose-500/15 border border-zinc-700 text-xs font-semibold flex items-center gap-1.5"
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 cursor-pointer ${secBtnCls}`}
                   >
-                    <UserMinus className="w-4 h-4 text-rose-400" />
+                    <UserMinus className="w-4 h-4 text-rose-500" />
                     <span>{t("btn_remove_selected")}</span>
                   </button>
                   <button
@@ -1453,9 +1624,9 @@ export default function SawItStudioApp() {
                       setStudioFiles([]);
                       setStudioSelectedIdx([]);
                     }}
-                    className="px-3 py-2 rounded-lg bg-[#181c26] hover:bg-rose-500/20 border border-zinc-700 text-xs font-semibold flex items-center gap-1.5"
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 cursor-pointer ${secBtnCls}`}
                   >
-                    <Trash2 className="w-4 h-4 text-rose-400" />
+                    <Trash2 className="w-4 h-4 text-rose-500" />
                     <span>{t("btn_clear_queue")}</span>
                   </button>
                 </div>
@@ -1463,7 +1634,7 @@ export default function SawItStudioApp() {
                 <button
                   disabled={studioRunning || studioFiles.length === 0}
                   onClick={runConverterBatch}
-                  className="px-5 py-2 rounded-lg bg-gradient-to-r from-purple-500 via-indigo-500 to-emerald-400 hover:opacity-95 disabled:opacity-40 text-white font-extrabold text-xs tracking-wide flex items-center gap-2 shadow-lg shadow-purple-500/20 transition-all"
+                  className="px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 via-indigo-600 to-emerald-500 hover:opacity-95 disabled:opacity-40 text-white font-heading font-extrabold text-sm tracking-wide flex items-center gap-2 shadow-lg shadow-purple-500/20 transition-all cursor-pointer"
                 >
                   {studioRunning ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -1484,22 +1655,38 @@ export default function SawItStudioApp() {
                   onDragLeave={() => setIsDragging(false)}
                   onDrop={(e) => handleDropFiles(e, true)}
                   onClick={() => triggerNativeBrowse("files", true)}
-                  className="flex-1 min-h-[260px] rounded-2xl border-2 border-dashed border-purple-500/40 hover:border-emerald-400 bg-gradient-to-b from-[#151824]/80 to-[#11131c]/80 flex flex-col items-center justify-center p-8 text-center cursor-pointer transition-all"
+                  className={`flex-1 min-h-[260px] rounded-2xl border-2 border-dashed flex flex-col items-center justify-center p-8 text-center cursor-pointer transition-all ${
+                    isLight
+                      ? "border-purple-400/60 hover:border-emerald-500 bg-white/80 hover:bg-purple-50/40 shadow-xs"
+                      : "border-purple-500/40 hover:border-emerald-400 bg-gradient-to-b from-[#151824]/80 to-[#11131c]/80"
+                  }`}
                 >
                   <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500/20 to-emerald-500/10 border border-purple-500/30 flex items-center justify-center mb-4">
-                    <RefreshCw className="w-8 h-8 text-purple-400" />
+                    <RefreshCw className="w-8 h-8 text-purple-500" />
                   </div>
-                  <h3 className="text-lg font-bold text-zinc-100 mb-1">
+                  <h3 className="text-xl font-bold font-heading mb-1.5">
                     {t("drop_title")}
                   </h3>
-                  <p className="text-xs text-zinc-400 max-w-lg">
+                  <p className={`text-sm max-w-lg ${isLight ? "text-slate-600" : "text-zinc-400"}`}>
                     {t("drop_subtitle")}
                   </p>
                 </div>
               ) : (
-                <div className="flex-1 overflow-auto rounded-xl border border-[#252936] bg-[#141720]/90">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead className="sticky top-0 bg-[#191d28] border-b border-[#282d3e] text-zinc-300 uppercase text-[11px] font-bold">
+                <div
+                  className={`flex-1 overflow-auto rounded-xl border ${
+                    isLight
+                      ? "bg-white border-slate-200 shadow-xs"
+                      : "bg-[#141720]/90 border-[#252936]"
+                  }`}
+                >
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead
+                      className={`sticky top-0 border-b uppercase text-xs font-heading font-bold ${
+                        isLight
+                          ? "bg-slate-100 border-slate-200 text-slate-700"
+                          : "bg-[#191d28] border-[#282d3e] text-zinc-300"
+                      }`}
+                    >
                       <tr>
                         <th className="py-3 px-4 w-12">#</th>
                         <th className="py-3 px-4">{t("col_file")}</th>
@@ -1509,7 +1696,11 @@ export default function SawItStudioApp() {
                         <th className="py-3 px-4">Output</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#1f2330]">
+                    <tbody
+                      className={`divide-y ${
+                        isLight ? "divide-slate-100" : "divide-[#1f2330]"
+                      }`}
+                    >
                       {studioFiles.map((item, idx) => {
                         const isSel = studioSelectedIdx.includes(idx);
                         return (
@@ -1524,34 +1715,34 @@ export default function SawItStudioApp() {
                             }
                             className={`cursor-pointer transition-colors ${
                               isSel
-                                ? "bg-purple-500/20 font-medium"
+                                ? "bg-purple-500/20 font-semibold"
+                                : isLight
+                                ? "hover:bg-slate-50"
                                 : "hover:bg-white/[0.04]"
                             }`}
                           >
-                            <td className="py-2.5 px-4 text-zinc-400">{idx + 1}</td>
-                            <td className="py-2.5 px-4 text-zinc-100 font-medium">
+                            <td className="py-2.5 px-4 text-slate-400">{idx + 1}</td>
+                            <td className="py-2.5 px-4 font-medium">
                               {item.name}
                             </td>
-                            <td className="py-2.5 px-4 uppercase text-zinc-400">
+                            <td className="py-2.5 px-4 uppercase text-xs text-slate-400">
                               {item.ext}
                             </td>
-                            <td className="py-2.5 px-4 text-zinc-300">
-                              {item.size_fmt}
-                            </td>
+                            <td className="py-2.5 px-4">{item.size_fmt}</td>
                             <td className="py-2.5 px-4">
                               <span
-                                className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                                className={`px-2.5 py-0.5 rounded text-xs font-bold ${
                                   item.ok === true
-                                    ? "bg-emerald-500/15 text-emerald-400"
+                                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
                                     : item.ok === false
-                                    ? "bg-rose-500/15 text-rose-400"
-                                    : "bg-zinc-800 text-zinc-300"
+                                    ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30"
+                                    : "bg-slate-500/15 text-slate-600 dark:text-zinc-300"
                                 }`}
                               >
                                 {item.status}
                               </span>
                             </td>
-                            <td className="py-2.5 px-4 text-zinc-400 truncate max-w-xs">
+                            <td className="py-2.5 px-4 text-xs truncate max-w-xs opacity-80">
                               {item.output}
                             </td>
                           </tr>
@@ -1569,29 +1760,29 @@ export default function SawItStudioApp() {
              ---------------------------------------------------------------- */}
           {activeNav === "settings" && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch animate-fadeIn">
-              {/* Card 1: Video */}
-              <div className="p-5 rounded-xl bg-[#151821]/95 border border-[#252936] flex flex-col justify-between space-y-4 shadow-lg">
-                <div className="space-y-3.5">
-                  <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#252936]">
-                    <Film className="w-4 h-4 text-emerald-400" />
-                    <h3 className="text-sm font-bold text-emerald-400">
+              {/* Card 1: Video (FFmpeg + GPU) */}
+              <div className={`p-5 rounded-xl border flex flex-col justify-between space-y-4 ${cardCls}`}>
+                <div className="space-y-4">
+                  <div className={`flex items-center gap-2.5 pb-3 border-b ${dividerCls}`}>
+                    <Film className="w-5 h-5 text-emerald-500" />
+                    <h3 className="text-base font-heading font-bold text-emerald-600 dark:text-emerald-400">
                       {t("grp_video")}
                     </h3>
                   </div>
 
-                  <div className="grid grid-cols-[150px_1fr] items-center gap-2">
+                  <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
                     <InfoLabel label={t("lbl_video_codec")} tip={t("tip_video_codec")} />
                     <select
                       value={settings.video_codec || "hevc"}
                       onChange={(e) => updateSetting({ video_codec: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs text-zinc-100"
+                      className={`w-full px-3 py-1.5 rounded-lg border text-sm ${inputCls}`}
                     >
-                      <option value="hevc">H.265 / HEVC (Best Size)</option>
-                      <option value="h264">H.264 / AVC (Universal)</option>
+                      <option value="hevc" className={optionCls}>H.265 / HEVC (Best Size)</option>
+                      <option value="h264" className={optionCls}>H.264 / AVC (Universal)</option>
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-[150px_1fr] items-center gap-2">
+                  <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
                     <InfoLabel label={t("lbl_video_cq")} tip={t("tip_video_cq")} />
                     <input
                       type="number"
@@ -1601,72 +1792,72 @@ export default function SawItStudioApp() {
                       onChange={(e) =>
                         updateSetting({ video_cq: Number(e.target.value) })
                       }
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs text-zinc-100"
+                      className={`w-full px-3 py-1.5 rounded-lg border text-sm ${inputCls}`}
                     />
                   </div>
 
-                  <div className="grid grid-cols-[150px_1fr] items-center gap-2">
+                  <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
                     <InfoLabel label={t("lbl_video_preset")} tip={t("tip_video_preset")} />
                     <select
                       value={settings.video_preset || "balanced"}
                       onChange={(e) => updateSetting({ video_preset: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs text-zinc-100"
+                      className={`w-full px-3 py-1.5 rounded-lg border text-sm ${inputCls}`}
                     >
-                      <option value="fast">Fast (Cepat / p3)</option>
-                      <option value="balanced">Balanced (Ideal / p5)</option>
-                      <option value="high_efficiency">High Efficiency (Padat / p7)</option>
+                      <option value="fast" className={optionCls}>Fast (Cepat / p3)</option>
+                      <option value="balanced" className={optionCls}>Balanced (Ideal / p5)</option>
+                      <option value="high_efficiency" className={optionCls}>High Efficiency (Padat / p7)</option>
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-[150px_1fr] items-center gap-2">
+                  <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
                     <InfoLabel label={t("lbl_video_res")} tip={t("tip_video_res")} />
                     <select
                       value={settings.video_max_res || "original"}
                       onChange={(e) => updateSetting({ video_max_res: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs text-zinc-100"
+                      className={`w-full px-3 py-1.5 rounded-lg border text-sm ${inputCls}`}
                     >
-                      <option value="original">Original Resolution</option>
-                      <option value="8k">Max 8K UHD (7680×4320)</option>
-                      <option value="4k">Max 4K UHD (3840×2160)</option>
-                      <option value="2k">Max 2K QHD (2560×1440)</option>
-                      <option value="1080p">Max 1080p Full HD</option>
-                      <option value="720p">Max 720p HD</option>
-                      <option value="480p">Max 480p SD</option>
+                      <option value="original" className={optionCls}>Original Resolution</option>
+                      <option value="8k" className={optionCls}>Max 8K UHD (7680×4320)</option>
+                      <option value="4k" className={optionCls}>Max 4K UHD (3840×2160)</option>
+                      <option value="2k" className={optionCls}>Max 2K QHD (2560×1440)</option>
+                      <option value="1080p" className={optionCls}>Max 1080p Full HD</option>
+                      <option value="720p" className={optionCls}>Max 720p HD</option>
+                      <option value="480p" className={optionCls}>Max 480p SD</option>
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-[150px_1fr] items-center gap-2">
+                  <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
                     <InfoLabel label={t("lbl_video_fps")} tip={t("tip_video_fps")} />
                     <select
                       value={settings.video_max_fps || "original"}
                       onChange={(e) => updateSetting({ video_max_fps: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs text-zinc-100"
+                      className={`w-full px-3 py-1.5 rounded-lg border text-sm ${inputCls}`}
                     >
-                      <option value="original">Original FPS</option>
-                      <option value="60">Max 60 FPS</option>
-                      <option value="30">Max 30 FPS (Hemat)</option>
-                      <option value="24">Max 24 FPS (Cinema)</option>
+                      <option value="original" className={optionCls}>Original FPS</option>
+                      <option value="60" className={optionCls}>Max 60 FPS</option>
+                      <option value="30" className={optionCls}>Max 30 FPS (Hemat)</option>
+                      <option value="24" className={optionCls}>Max 24 FPS (Cinema)</option>
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-[150px_1fr] items-center gap-2">
+                  <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
                     <InfoLabel label={t("lbl_video_audio")} tip={t("tip_video_audio")} />
                     <select
                       value={settings.video_audio_mode || "aac_128k"}
                       onChange={(e) =>
                         updateSetting({ video_audio_mode: e.target.value })
                       }
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs text-zinc-100"
+                      className={`w-full px-3 py-1.5 rounded-lg border text-sm ${inputCls}`}
                     >
-                      <option value="aac_128k">AAC 128 kbps (Ideal)</option>
-                      <option value="aac_192k">AAC 192 kbps (High)</option>
-                      <option value="copy">Copy Original Audio</option>
-                      <option value="mute">Mute (Remove Audio)</option>
+                      <option value="aac_128k" className={optionCls}>AAC 128 kbps (Ideal)</option>
+                      <option value="aac_192k" className={optionCls}>AAC 192 kbps (High)</option>
+                      <option value="copy" className={optionCls}>Copy Original Audio</option>
+                      <option value="mute" className={optionCls}>Mute (Remove Audio)</option>
                     </select>
                   </div>
 
-                  <div className="pt-1 space-y-2">
-                    <label className="flex items-center gap-2 text-xs text-zinc-200 cursor-pointer">
+                  <div className="pt-1.5 space-y-2.5">
+                    <label className="flex items-center gap-2.5 text-sm cursor-pointer">
                       <input
                         type="checkbox"
                         checked={settings.video_force_mp4 ?? false}
@@ -1679,7 +1870,7 @@ export default function SawItStudioApp() {
                     </label>
                     <label
                       title={t("tip_eco_cpu")}
-                      className="flex items-center gap-2 text-xs text-emerald-300 cursor-pointer"
+                      className="flex items-center gap-2.5 text-sm font-medium text-emerald-600 dark:text-emerald-400 cursor-pointer"
                     >
                       <input
                         type="checkbox"
@@ -1696,28 +1887,28 @@ export default function SawItStudioApp() {
               </div>
 
               {/* Card 2: Photo & Images */}
-              <div className="p-5 rounded-xl bg-[#151821]/95 border border-[#252936] flex flex-col justify-between space-y-4 shadow-lg">
-                <div className="space-y-3.5">
-                  <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#252936]">
-                    <ImageIcon className="w-4 h-4 text-sky-400" />
-                    <h3 className="text-sm font-bold text-sky-400">
+              <div className={`p-5 rounded-xl border flex flex-col justify-between space-y-4 ${cardCls}`}>
+                <div className="space-y-4">
+                  <div className={`flex items-center gap-2.5 pb-3 border-b ${dividerCls}`}>
+                    <ImageIcon className="w-5 h-5 text-sky-500" />
+                    <h3 className="text-base font-heading font-bold text-sky-600 dark:text-sky-400">
                       {t("grp_photo")}
                     </h3>
                   </div>
 
-                  <div className="grid grid-cols-[150px_1fr] items-center gap-2">
+                  <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
                     <InfoLabel label={t("lbl_photo_mode")} tip={t("tip_photo_mode")} />
                     <select
                       value={settings.photo_mode || "quality"}
                       onChange={(e) => updateSetting({ photo_mode: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs text-zinc-100"
+                      className={`w-full px-3 py-1.5 rounded-lg border text-sm ${inputCls}`}
                     >
-                      <option value="quality">{t("photo_mode_quality")}</option>
-                      <option value="target_range">{t("photo_mode_target")}</option>
+                      <option value="quality" className={optionCls}>{t("photo_mode_quality")}</option>
+                      <option value="target_range" className={optionCls}>{t("photo_mode_target")}</option>
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-[150px_1fr] items-center gap-2">
+                  <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
                     <InfoLabel label={t("lbl_photo_quality")} tip={t("tip_photo_quality")} />
                     <input
                       type="number"
@@ -1728,11 +1919,11 @@ export default function SawItStudioApp() {
                       onChange={(e) =>
                         updateSetting({ photo_quality: Number(e.target.value) })
                       }
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#1c202b] disabled:opacity-40 border border-zinc-700 text-xs text-zinc-100"
+                      className={`w-full px-3 py-1.5 rounded-lg border text-sm disabled:opacity-40 ${inputCls}`}
                     />
                   </div>
 
-                  <div className="grid grid-cols-[150px_1fr] items-center gap-2">
+                  <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
                     <InfoLabel label={t("lbl_photo_min_mb")} tip={t("tip_photo_mode")} />
                     <input
                       type="number"
@@ -1744,11 +1935,11 @@ export default function SawItStudioApp() {
                       onChange={(e) =>
                         updateSetting({ photo_min_mb: Number(e.target.value) })
                       }
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#1c202b] disabled:opacity-40 border border-zinc-700 text-xs text-zinc-100"
+                      className={`w-full px-3 py-1.5 rounded-lg border text-sm disabled:opacity-40 ${inputCls}`}
                     />
                   </div>
 
-                  <div className="grid grid-cols-[150px_1fr] items-center gap-2">
+                  <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
                     <InfoLabel label={t("lbl_photo_max_mb")} tip={t("tip_photo_mode")} />
                     <input
                       type="number"
@@ -1760,12 +1951,12 @@ export default function SawItStudioApp() {
                       onChange={(e) =>
                         updateSetting({ photo_max_mb: Number(e.target.value) })
                       }
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#1c202b] disabled:opacity-40 border border-zinc-700 text-xs text-zinc-100"
+                      className={`w-full px-3 py-1.5 rounded-lg border text-sm disabled:opacity-40 ${inputCls}`}
                     />
                   </div>
 
                   <div className="pt-2 space-y-2.5">
-                    <label className="flex items-center gap-2 text-xs text-zinc-200 cursor-pointer">
+                    <label className="flex items-center gap-2.5 text-sm cursor-pointer">
                       <input
                         type="checkbox"
                         checked={settings.photo_convert_heic_to_jpg ?? true}
@@ -1780,7 +1971,7 @@ export default function SawItStudioApp() {
                     </label>
                     <label
                       title={t("tip_png_quant")}
-                      className="flex items-center gap-2 text-xs text-zinc-200 cursor-pointer"
+                      className="flex items-center gap-2.5 text-sm cursor-pointer"
                     >
                       <input
                         type="checkbox"
@@ -1799,29 +1990,29 @@ export default function SawItStudioApp() {
               </div>
 
               {/* Card 3: Documents, Audio & GIF */}
-              <div className="p-5 rounded-xl bg-[#151821]/95 border border-[#252936] flex flex-col justify-between space-y-4 shadow-lg">
-                <div className="space-y-3.5">
-                  <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#252936]">
-                    <FileText className="w-4 h-4 text-amber-400" />
-                    <h3 className="text-sm font-bold text-amber-400">
+              <div className={`p-5 rounded-xl border flex flex-col justify-between space-y-4 ${cardCls}`}>
+                <div className="space-y-4">
+                  <div className={`flex items-center gap-2.5 pb-3 border-b ${dividerCls}`}>
+                    <FileText className="w-5 h-5 text-amber-500" />
+                    <h3 className="text-base font-heading font-bold text-amber-600 dark:text-amber-400">
                       {t("grp_pdf_office")}
                     </h3>
                   </div>
 
-                  <div className="grid grid-cols-[155px_1fr] items-center gap-2">
+                  <div className="grid grid-cols-[165px_1fr] items-center gap-2.5">
                     <InfoLabel label={t("lbl_pdf_preset")} tip={t("tip_pdf_preset")} />
                     <select
                       value={settings.pdf_preset || "balanced"}
                       onChange={(e) => updateSetting({ pdf_preset: e.target.value })}
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs text-zinc-100"
+                      className={`w-full px-3 py-1.5 rounded-lg border text-sm ${inputCls}`}
                     >
-                      <option value="high">{t("pdf_high")}</option>
-                      <option value="balanced">{t("pdf_balanced")}</option>
-                      <option value="extreme">{t("pdf_extreme")}</option>
+                      <option value="high" className={optionCls}>{t("pdf_high")}</option>
+                      <option value="balanced" className={optionCls}>{t("pdf_balanced")}</option>
+                      <option value="extreme" className={optionCls}>{t("pdf_extreme")}</option>
                     </select>
                   </div>
 
-                  <div className="grid grid-cols-[155px_1fr] items-center gap-2">
+                  <div className="grid grid-cols-[165px_1fr] items-center gap-2.5">
                     <InfoLabel
                       label={t("lbl_office_quality")}
                       tip={t("tip_office_quality")}
@@ -1836,11 +2027,11 @@ export default function SawItStudioApp() {
                           office_image_quality: Number(e.target.value),
                         })
                       }
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs text-zinc-100"
+                      className={`w-full px-3 py-1.5 rounded-lg border text-sm ${inputCls}`}
                     />
                   </div>
 
-                  <div className="grid grid-cols-[155px_1fr] items-center gap-2">
+                  <div className="grid grid-cols-[165px_1fr] items-center gap-2.5">
                     <InfoLabel label={t("lbl_audio_bitrate")} tip={t("tip_audio_gif")} />
                     <input
                       type="number"
@@ -1853,11 +2044,11 @@ export default function SawItStudioApp() {
                           audio_bitrate_kbps: Number(e.target.value),
                         })
                       }
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs text-zinc-100"
+                      className={`w-full px-3 py-1.5 rounded-lg border text-sm ${inputCls}`}
                     />
                   </div>
 
-                  <div className="grid grid-cols-[155px_1fr] items-center gap-2">
+                  <div className="grid grid-cols-[165px_1fr] items-center gap-2.5">
                     <InfoLabel label={t("lbl_gif_width")} tip={t("tip_audio_gif")} />
                     <input
                       type="number"
@@ -1868,7 +2059,7 @@ export default function SawItStudioApp() {
                       onChange={(e) =>
                         updateSetting({ gif_max_width: Number(e.target.value) })
                       }
-                      className="w-full px-3 py-1.5 rounded-lg bg-[#1c202b] border border-zinc-700 text-xs text-zinc-100"
+                      className={`w-full px-3 py-1.5 rounded-lg border text-sm ${inputCls}`}
                     />
                   </div>
                 </div>
@@ -1880,7 +2071,7 @@ export default function SawItStudioApp() {
               PAGE 4: ACTIVITY LOGS
              ---------------------------------------------------------------- */}
           {activeNav === "logs" && (
-            <div className="h-full rounded-xl bg-[#090b10] border border-[#252936] p-4 font-mono text-xs text-emerald-400 overflow-y-auto space-y-1">
+            <div className="h-full rounded-xl bg-[#090b10] border border-[#252936] p-4 font-mono text-xs text-emerald-400 overflow-y-auto space-y-1.5">
               {(appState?.logs || []).length === 0 ? (
                 <div className="text-zinc-500">No activity logs yet...</div>
               ) : (
@@ -1901,7 +2092,11 @@ export default function SawItStudioApp() {
       {ctxMenu.visible && (
         <div
           style={{ top: ctxMenu.y, left: ctxMenu.x }}
-          className="fixed z-50 w-64 py-1.5 rounded-xl bg-[#181b24]/95 backdrop-blur-xl border border-zinc-700 shadow-2xl text-xs text-zinc-100"
+          className={`fixed z-50 w-68 py-1.5 rounded-xl backdrop-blur-xl border shadow-2xl text-sm ${
+            isLight
+              ? "bg-white/95 border-slate-300 text-slate-900"
+              : "bg-[#181b24]/95 border-zinc-700 text-zinc-100"
+          }`}
         >
           <button
             onClick={() => {
@@ -1910,14 +2105,14 @@ export default function SawItStudioApp() {
             }}
             className="w-full px-3.5 py-2 hover:bg-emerald-500/20 flex items-center gap-2.5 text-left"
           >
-            <Eye className="w-4 h-4 text-emerald-400" />
+            <Eye className="w-4 h-4 text-emerald-500" />
             <span>{t("ctx_preview")}</span>
           </button>
           <button
             onClick={() => requestStartBatch(selectedIds)}
-            className="w-full px-3.5 py-2 hover:bg-amber-500/20 flex items-center gap-2.5 text-left font-semibold text-amber-300"
+            className="w-full px-3.5 py-2 hover:bg-amber-500/20 flex items-center gap-2.5 text-left font-semibold text-amber-600 dark:text-amber-300"
           >
-            <Bolt className="w-4 h-4 text-amber-400" />
+            <Bolt className="w-4 h-4 text-amber-500" />
             <span>
               {t("ctx_compress_selected", { count: selectedIds.length })}
             </span>
@@ -1926,18 +2121,18 @@ export default function SawItStudioApp() {
             onClick={() => performQueueAction("reset_pending", selectedIds)}
             className="w-full px-3.5 py-2 hover:bg-sky-500/20 flex items-center gap-2.5 text-left"
           >
-            <RotateCcw className="w-4 h-4 text-sky-400" />
+            <RotateCcw className="w-4 h-4 text-sky-500" />
             <span>{t("ctx_reset_pending")}</span>
           </button>
-          <div className="my-1 border-t border-zinc-700/80" />
+          <div className={`my-1 border-t ${dividerCls}`} />
           <button
             onClick={() => {
               const it = queue.find((q) => q.id === ctxMenu.clickedId);
               if (it) openInExplorer(it.file_path, true);
             }}
-            className="w-full px-3.5 py-2 hover:bg-white/10 flex items-center gap-2.5 text-left"
+            className="w-full px-3.5 py-2 hover:bg-emerald-500/10 flex items-center gap-2.5 text-left"
           >
-            <FolderOpen className="w-4 h-4 text-emerald-400" />
+            <FolderOpen className="w-4 h-4 text-emerald-500" />
             <span>{t("ctx_open_source_dir")}</span>
           </button>
           <button
@@ -1945,24 +2140,24 @@ export default function SawItStudioApp() {
               const it = queue.find((q) => q.id === ctxMenu.clickedId);
               if (it?.output_path) openInExplorer(it.output_path, true);
             }}
-            className="w-full px-3.5 py-2 hover:bg-white/10 flex items-center gap-2.5 text-left"
+            className="w-full px-3.5 py-2 hover:bg-emerald-500/10 flex items-center gap-2.5 text-left"
           >
-            <CheckCircle2 className="w-4 h-4 text-teal-400" />
+            <CheckCircle2 className="w-4 h-4 text-teal-500" />
             <span>{t("ctx_open_output_dir")}</span>
           </button>
-          <div className="my-1 border-t border-zinc-700/80" />
+          <div className={`my-1 border-t ${dividerCls}`} />
           <button
             onClick={() => setSelectedIds(queue.map((q) => q.id))}
-            className="w-full px-3.5 py-2 hover:bg-white/10 flex items-center gap-2.5 text-left"
+            className="w-full px-3.5 py-2 hover:bg-emerald-500/10 flex items-center gap-2.5 text-left"
           >
-            <ListChecks className="w-4 h-4 text-zinc-400" />
+            <ListChecks className="w-4 h-4 text-slate-400" />
             <span>{t("ctx_select_all")}</span>
           </button>
           <button
             onClick={() => performQueueAction("remove_selected", selectedIds)}
-            className="w-full px-3.5 py-2 hover:bg-rose-500/20 text-rose-300 flex items-center gap-2.5 text-left"
+            className="w-full px-3.5 py-2 hover:bg-rose-500/20 text-rose-600 dark:text-rose-300 flex items-center gap-2.5 text-left"
           >
-            <Trash2 className="w-4 h-4 text-rose-400" />
+            <Trash2 className="w-4 h-4 text-rose-500" />
             <span>{t("ctx_remove_selected")}</span>
           </button>
         </div>
@@ -1973,35 +2168,47 @@ export default function SawItStudioApp() {
          ==================================================================== */}
       {previewModal.open && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-6">
-          <div className="w-full max-w-4xl rounded-2xl bg-[#13161f] border border-zinc-700/80 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="px-5 py-3.5 border-b border-zinc-800 flex items-center justify-between">
+          <div
+            className={`w-full max-w-4xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[90vh] ${
+              isLight
+                ? "bg-white border-slate-300 text-slate-900"
+                : "bg-[#13161f] border-zinc-700/80 text-zinc-100"
+            }`}
+          >
+            <div className={`px-5 py-3.5 border-b flex items-center justify-between ${dividerCls}`}>
               <div className="flex items-center gap-2.5 min-w-0">
-                <Eye className="w-4 h-4 text-emerald-400 shrink-0" />
-                <h3 className="text-sm font-bold text-zinc-100 truncate">
+                <Eye className="w-5 h-5 text-emerald-500 shrink-0" />
+                <h3 className="text-base font-heading font-bold truncate">
                   {previewModal.data?.name || "Preview"}
                 </h3>
               </div>
               <div className="flex items-center gap-3">
-                <span className="px-2.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-bold">
+                <span className="px-2.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-xs font-bold">
                   {previewModal.index + 1} / {previewModal.items.length}
                 </span>
                 <button
                   onClick={() =>
                     setPreviewModal((p) => ({ ...p, open: false }))
                   }
-                  className="p-1 rounded-lg hover:bg-zinc-800 text-zinc-400 hover:text-white"
+                  className="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-zinc-800"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
 
             {previewModal.data?.meta && (
-              <div className="px-5 py-2 bg-[#0d0f16] border-b border-zinc-800/80 text-xs text-zinc-400 flex items-center justify-between">
+              <div
+                className={`px-5 py-2 border-b text-xs flex items-center justify-between ${
+                  isLight
+                    ? "bg-slate-50 border-slate-200 text-slate-600"
+                    : "bg-[#0d0f16] border-zinc-800/80 text-zinc-400"
+                }`}
+              >
                 <span>{previewModal.data.meta}</span>
                 {previewModal.data.item?.saved_fmt &&
                   previewModal.data.item.saved_fmt !== "—" && (
-                    <span className="text-emerald-400 font-bold">
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">
                       Saved: {previewModal.data.item.saved_fmt}
                     </span>
                   )}
@@ -2026,7 +2233,7 @@ export default function SawItStudioApp() {
                   onClick={() =>
                     openInExplorer(previewModal.data.path, false, true)
                   }
-                  className="mt-4 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs flex items-center gap-2 shadow-lg"
+                  className="mt-4 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm flex items-center gap-2 shadow-lg"
                 >
                   <Play className="w-4 h-4 fill-zinc-950" />
                   <span>{t("preview_play_video")}</span>
@@ -2034,12 +2241,12 @@ export default function SawItStudioApp() {
               )}
             </div>
 
-            <div className="px-5 py-3 border-t border-zinc-800 flex items-center justify-between bg-[#13161f]">
+            <div className={`px-5 py-3 border-t flex items-center justify-between ${dividerCls}`}>
               <div className="flex items-center gap-2">
                 <button
                   disabled={previewModal.index <= 0}
                   onClick={() => navigatePreview(-1)}
-                  className="px-3.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-xs font-semibold flex items-center gap-1"
+                  className={`px-3.5 py-1.5 rounded-lg border disabled:opacity-40 text-sm font-semibold flex items-center gap-1 ${secBtnCls}`}
                 >
                   <ChevronLeft className="w-4 h-4" />
                   <span>{t("preview_prev")}</span>
@@ -2049,7 +2256,7 @@ export default function SawItStudioApp() {
                     previewModal.index >= previewModal.items.length - 1
                   }
                   onClick={() => navigatePreview(1)}
-                  className="px-3.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-xs font-semibold flex items-center gap-1"
+                  className={`px-3.5 py-1.5 rounded-lg border disabled:opacity-40 text-sm font-semibold flex items-center gap-1 ${secBtnCls}`}
                 >
                   <span>{t("preview_next")}</span>
                   <ChevronRight className="w-4 h-4" />
@@ -2057,7 +2264,7 @@ export default function SawItStudioApp() {
               </div>
               <button
                 onClick={() => setPreviewModal((p) => ({ ...p, open: false }))}
-                className="px-4 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold"
+                className={`px-4 py-1.5 rounded-lg border text-sm font-semibold ${secBtnCls}`}
               >
                 {t("btn_close")}
               </button>
@@ -2071,17 +2278,21 @@ export default function SawItStudioApp() {
          ==================================================================== */}
       {overwriteModal.open && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-6">
-          <div className="w-full max-w-lg rounded-2xl bg-[#141720] border border-rose-500/50 shadow-2xl p-6 space-y-4">
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 font-bold text-sm">
-              <TriangleAlert className="w-5 h-5 text-rose-400 shrink-0" />
+          <div
+            className={`w-full max-w-lg rounded-2xl border border-rose-500/60 shadow-2xl p-6 space-y-4 ${
+              isLight ? "bg-white text-slate-900" : "bg-[#141720] text-zinc-100"
+            }`}
+          >
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-600 dark:text-rose-300 font-heading font-bold text-base">
+              <TriangleAlert className="w-5 h-5 text-rose-500 shrink-0" />
               <span>{t("confirm_title")}</span>
             </div>
 
-            <p className="text-xs text-zinc-300 whitespace-pre-line leading-relaxed">
+            <p className="text-sm whitespace-pre-line leading-relaxed opacity-90">
               {t("confirm_msg")}
             </p>
 
-            <label className="flex items-center gap-2.5 text-xs font-semibold text-amber-300 cursor-pointer">
+            <label className="flex items-center gap-2.5 text-sm font-semibold text-amber-600 dark:text-amber-300 cursor-pointer">
               <input
                 type="checkbox"
                 checked={overwriteModal.checked}
@@ -2094,7 +2305,7 @@ export default function SawItStudioApp() {
             </label>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-zinc-200">
+              <label className="text-sm font-semibold">
                 {t("confirm_input_label", { keyword: expectedKeyword })}
               </label>
               <input
@@ -2107,7 +2318,9 @@ export default function SawItStudioApp() {
                   }))
                 }
                 placeholder={expectedKeyword}
-                className="w-full px-3 py-2 rounded-lg bg-[#0d0f15] border-2 border-rose-500/70 text-center font-extrabold tracking-widest text-sm text-white focus:outline-none"
+                className={`w-full px-3 py-2 rounded-lg border-2 border-rose-500/70 text-center font-heading font-extrabold tracking-widest text-base focus:outline-none ${
+                  isLight ? "bg-rose-50 text-slate-900" : "bg-[#0d0f15] text-white"
+                }`}
               />
             </div>
 
@@ -2121,7 +2334,7 @@ export default function SawItStudioApp() {
                     typedWord: "",
                   })
                 }
-                className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold"
+                className={`px-4 py-2 rounded-lg border text-sm font-semibold ${secBtnCls}`}
               >
                 {t("confirm_btn_cancel")}
               </button>
@@ -2133,7 +2346,7 @@ export default function SawItStudioApp() {
                     overwriteModal.typedWord
                   )
                 }
-                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white font-bold text-xs flex items-center gap-1.5"
+                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white font-bold text-sm flex items-center gap-1.5"
               >
                 <Flame className="w-4 h-4" />
                 <span>{t("confirm_btn_proceed")}</span>
@@ -2148,11 +2361,32 @@ export default function SawItStudioApp() {
          ==================================================================== */}
       {(aboutModalOpen || batchState.last_summary) && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-6">
-          <div className="w-full max-w-xl rounded-2xl bg-[#141720] border border-zinc-700 shadow-2xl p-6 space-y-4">
+          <div
+            className={`w-full max-w-xl rounded-2xl border shadow-2xl p-6 space-y-4 ${
+              isLight
+                ? "bg-white border-slate-300 text-slate-900"
+                : "bg-[#141720] border-zinc-700 text-zinc-100"
+            }`}
+          >
+            {/* Brand Header with Custom Logo */}
+            <div className="flex items-center gap-3 pb-2">
+              <img
+                src="/logo.png"
+                alt="SawIt Logo"
+                className="w-12 h-12 object-contain drop-shadow"
+              />
+              <div>
+                <h3 className="text-lg font-heading font-extrabold">
+                  SawIt Studio v2.0
+                </h3>
+                <p className="text-xs opacity-75">{t("app_tagline")}</p>
+              </div>
+            </div>
+
             {batchState.last_summary && (
               <div className="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 space-y-1.5">
-                <div className="flex items-center gap-2 text-emerald-300 font-extrabold text-sm">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-400" />
+                <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-heading font-extrabold text-base">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-500" />
                   <span>
                     {t("summary_headline", {
                       saved: batchState.last_summary.saved_fmt,
@@ -2161,7 +2395,7 @@ export default function SawItStudioApp() {
                     })}
                   </span>
                 </div>
-                <p className="text-xs text-zinc-300 whitespace-pre-line">
+                <p className="text-sm whitespace-pre-line opacity-90">
                   {t("summary_details", {
                     total: batchState.last_summary.total_files,
                     done: batchState.last_summary.done_count,
@@ -2175,8 +2409,8 @@ export default function SawItStudioApp() {
             )}
 
             <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/35 space-y-2.5">
-              <div className="flex items-center gap-2 text-amber-300 font-bold text-sm">
-                <Award className="w-5 h-5 text-amber-400" />
+              <div className="flex items-center gap-2 text-amber-700 dark:text-amber-300 font-heading font-bold text-base">
+                <Award className="w-5 h-5 text-amber-500" />
                 <span>
                   {t("footer_lifetime", {
                     saved: lifeStats.lifetime_saved_fmt || "0 B",
@@ -2184,7 +2418,7 @@ export default function SawItStudioApp() {
                   })}
                 </span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] text-zinc-300">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-medium opacity-90">
                 <div>🎬 Video: {lifeStats.video_saved_fmt || "0 B"}</div>
                 <div>🖼️ Photo: {lifeStats.photo_saved_fmt || "0 B"}</div>
                 <div>📄 PDF: {lifeStats.pdf_saved_fmt || "0 B"}</div>
@@ -2193,7 +2427,7 @@ export default function SawItStudioApp() {
               </div>
             </div>
 
-            <p className="text-xs text-zinc-300 leading-relaxed whitespace-pre-line">
+            <p className="text-sm leading-relaxed whitespace-pre-line opacity-90">
               {t("summary_support_pitch")}
             </p>
 
@@ -2205,7 +2439,7 @@ export default function SawItStudioApp() {
                 }
                 target="_blank"
                 rel="noreferrer"
-                className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-yellow-300 text-zinc-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg"
+                className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-yellow-300 text-zinc-950 font-heading font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg"
               >
                 <Coffee className="w-4 h-4" />
                 <span>{t("btn_support")}</span>
@@ -2217,7 +2451,7 @@ export default function SawItStudioApp() {
                 }
                 target="_blank"
                 rel="noreferrer"
-                className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5"
+                className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center gap-1.5"
               >
                 <Heart className="w-4 h-4" />
                 <span>
@@ -2231,7 +2465,7 @@ export default function SawItStudioApp() {
                 }
                 target="_blank"
                 rel="noreferrer"
-                className="py-2.5 px-3.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-semibold text-xs flex items-center gap-1.5"
+                className={`py-2.5 px-3.5 rounded-xl border font-semibold text-sm flex items-center gap-1.5 ${secBtnCls}`}
               >
                 <Github className="w-4 h-4" />
                 <span>GitHub</span>
@@ -2249,7 +2483,7 @@ export default function SawItStudioApp() {
                     fetchState();
                   }
                 }}
-                className="px-5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold"
+                className={`px-5 py-2 rounded-lg border text-sm font-bold ${secBtnCls}`}
               >
                 {t("btn_close")}
               </button>
@@ -2267,6 +2501,7 @@ export default function SawItStudioApp() {
 
 function SidebarBtn({
   active,
+  isLight,
   onClick,
   icon,
   label,
@@ -2274,26 +2509,39 @@ function SidebarBtn({
   badgeColor = "emerald",
 }: {
   active: boolean;
+  isLight: boolean;
   onClick: () => void;
   icon: React.ReactNode;
   label: string;
   badge?: string;
   badgeColor?: "emerald" | "purple" | "sky" | "rose" | "amber";
 }) {
-  const badgeStyles: Record<string, string> = {
-    emerald: "bg-emerald-500/15 text-emerald-400 border-emerald-500/35",
-    purple: "bg-purple-500/15 text-purple-400 border-purple-500/35",
-    sky: "bg-sky-500/15 text-sky-400 border-sky-500/35",
-    rose: "bg-rose-500/15 text-rose-400 border-rose-500/35",
-    amber: "bg-amber-500/15 text-amber-400 border-amber-500/35",
-  };
+  const badgeStyles: Record<string, string> = isLight
+    ? {
+        emerald: "bg-emerald-100 text-emerald-800 border-emerald-300",
+        purple: "bg-purple-100 text-purple-800 border-purple-300",
+        sky: "bg-sky-100 text-sky-800 border-sky-300",
+        rose: "bg-rose-100 text-rose-800 border-rose-300",
+        amber: "bg-amber-100 text-amber-800 border-amber-300",
+      }
+    : {
+        emerald: "bg-emerald-500/15 text-emerald-400 border-emerald-500/35",
+        purple: "bg-purple-500/15 text-purple-400 border-purple-500/35",
+        sky: "bg-sky-500/15 text-sky-400 border-sky-500/35",
+        rose: "bg-rose-500/15 text-rose-400 border-rose-500/35",
+        amber: "bg-amber-500/15 text-amber-400 border-amber-500/35",
+      };
 
   return (
     <button
       onClick={onClick}
-      className={`w-full px-3 py-2 rounded-lg flex items-center justify-between text-xs transition-all duration-150 group ${
+      className={`w-full px-3 py-2.5 rounded-lg flex items-center justify-between text-sm transition-all duration-150 group cursor-pointer ${
         active
-          ? "bg-gradient-to-r from-emerald-500/20 via-[#222633] to-transparent text-white font-bold border-l-[3px] border-emerald-400 shadow-sm"
+          ? isLight
+            ? "bg-gradient-to-r from-emerald-100/90 via-emerald-50 to-transparent text-emerald-950 font-bold border-l-[3px] border-emerald-600 shadow-xs"
+            : "bg-gradient-to-r from-emerald-500/20 via-[#222633] to-transparent text-white font-bold border-l-[3px] border-emerald-400 shadow-sm"
+          : isLight
+          ? "text-slate-600 hover:text-slate-950 hover:bg-slate-100 font-medium"
           : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.04] font-medium"
       }`}
     >
@@ -2303,7 +2551,7 @@ function SidebarBtn({
       </div>
       {badge && (
         <span
-          className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded border ${badgeStyles[badgeColor]}`}
+          className={`text-[10px] font-heading font-extrabold px-1.5 py-0.5 rounded border ${badgeStyles[badgeColor]}`}
         >
           {badge}
         </span>
@@ -2317,6 +2565,7 @@ function BentoCard({
   desc,
   badge,
   accent,
+  isLight,
   icon,
   onClick,
 }: {
@@ -2324,42 +2573,73 @@ function BentoCard({
   desc: string;
   badge: string;
   accent: "emerald" | "purple" | "sky" | "rose" | "teal" | "amber";
+  isLight: boolean;
   icon: React.ReactNode;
   onClick: () => void;
 }) {
   const accentMap: Record<
     string,
-    { box: string; badge: string; glow: string }
+    { box: string; badge: string; glowDark: string; glowLight: string }
   > = {
     emerald: {
-      box: "bg-emerald-500/15 border-emerald-500/40",
-      badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/35",
-      glow: "hover:border-emerald-500/70 from-emerald-500/[0.07]",
+      box: isLight
+        ? "bg-emerald-50 border-emerald-300"
+        : "bg-emerald-500/15 border-emerald-500/40",
+      badge: isLight
+        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+        : "bg-emerald-500/15 text-emerald-300 border-emerald-500/35",
+      glowDark: "hover:border-emerald-500/70 from-emerald-500/[0.07]",
+      glowLight: "hover:border-emerald-500 from-emerald-50/70",
     },
     purple: {
-      box: "bg-purple-500/15 border-purple-500/40",
-      badge: "bg-purple-500/15 text-purple-300 border-purple-500/35",
-      glow: "hover:border-purple-500/70 from-purple-500/[0.07]",
+      box: isLight
+        ? "bg-purple-50 border-purple-300"
+        : "bg-purple-500/15 border-purple-500/40",
+      badge: isLight
+        ? "bg-purple-100 text-purple-800 border-purple-300"
+        : "bg-purple-500/15 text-purple-300 border-purple-500/35",
+      glowDark: "hover:border-purple-500/70 from-purple-500/[0.07]",
+      glowLight: "hover:border-purple-500 from-purple-50/70",
     },
     sky: {
-      box: "bg-sky-500/15 border-sky-500/40",
-      badge: "bg-sky-500/15 text-sky-300 border-sky-500/35",
-      glow: "hover:border-sky-500/70 from-sky-500/[0.07]",
+      box: isLight
+        ? "bg-sky-50 border-sky-300"
+        : "bg-sky-500/15 border-sky-500/40",
+      badge: isLight
+        ? "bg-sky-100 text-sky-800 border-sky-300"
+        : "bg-sky-500/15 text-sky-300 border-sky-500/35",
+      glowDark: "hover:border-sky-500/70 from-sky-500/[0.07]",
+      glowLight: "hover:border-sky-500 from-sky-50/70",
     },
     rose: {
-      box: "bg-rose-500/15 border-rose-500/40",
-      badge: "bg-rose-500/15 text-rose-300 border-rose-500/35",
-      glow: "hover:border-rose-500/70 from-rose-500/[0.07]",
+      box: isLight
+        ? "bg-rose-50 border-rose-300"
+        : "bg-rose-500/15 border-rose-500/40",
+      badge: isLight
+        ? "bg-rose-100 text-rose-800 border-rose-300"
+        : "bg-rose-500/15 text-rose-300 border-rose-500/35",
+      glowDark: "hover:border-rose-500/70 from-rose-500/[0.07]",
+      glowLight: "hover:border-rose-500 from-rose-50/70",
     },
     teal: {
-      box: "bg-teal-500/15 border-teal-500/40",
-      badge: "bg-teal-500/15 text-teal-300 border-teal-500/35",
-      glow: "hover:border-teal-500/70 from-teal-500/[0.07]",
+      box: isLight
+        ? "bg-teal-50 border-teal-300"
+        : "bg-teal-500/15 border-teal-500/40",
+      badge: isLight
+        ? "bg-teal-100 text-teal-800 border-teal-300"
+        : "bg-teal-500/15 text-teal-300 border-teal-500/35",
+      glowDark: "hover:border-teal-500/70 from-teal-500/[0.07]",
+      glowLight: "hover:border-teal-500 from-teal-50/70",
     },
     amber: {
-      box: "bg-amber-500/15 border-amber-500/40",
-      badge: "bg-amber-500/15 text-amber-300 border-amber-500/35",
-      glow: "hover:border-amber-500/70 from-amber-500/[0.07]",
+      box: isLight
+        ? "bg-amber-50 border-amber-300"
+        : "bg-amber-500/15 border-amber-500/40",
+      badge: isLight
+        ? "bg-amber-100 text-amber-800 border-amber-300"
+        : "bg-amber-500/15 text-amber-300 border-amber-500/35",
+      glowDark: "hover:border-amber-500/70 from-amber-500/[0.07]",
+      glowLight: "hover:border-amber-500 from-amber-50/70",
     },
   };
 
@@ -2368,33 +2648,61 @@ function BentoCard({
   return (
     <div
       onClick={onClick}
-      className={`group bento-card-glow p-5 rounded-xl bg-gradient-to-br ${st.glow} via-[#161922] to-[#14171f] border border-[#262a36] cursor-pointer flex flex-col justify-between min-h-[146px]`}
+      className={`group bento-card-glow p-5 rounded-xl bg-gradient-to-br border cursor-pointer flex flex-col justify-between min-h-[156px] ${
+        isLight
+          ? `${st.glowLight} via-white to-white border-slate-200/90 shadow-sm hover:shadow-lg`
+          : `${st.glowDark} via-[#161922] to-[#14171f] border-[#262a36] hover:shadow-2xl`
+      }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <div
-            className={`w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform ${st.box}`}
+            className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform ${st.box}`}
           >
             {icon}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-extrabold tracking-wider text-zinc-100 group-hover:text-white">
+            <h3
+              className={`text-base font-heading font-extrabold tracking-wide ${
+                isLight
+                  ? "text-slate-900 group-hover:text-emerald-800"
+                  : "text-zinc-100 group-hover:text-white"
+              }`}
+            >
               {title}
             </h3>
             <span
-              className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded border ${st.badge}`}
+              className={`text-[10px] font-heading font-extrabold px-2 py-0.5 rounded border ${st.badge}`}
             >
               {badge}
             </span>
           </div>
         </div>
 
-        <div className="w-7 h-7 rounded-md border border-zinc-700/80 group-hover:border-emerald-400/70 bg-zinc-900/60 flex items-center justify-center shrink-0 transition-colors">
-          <ArrowRight className="w-3.5 h-3.5 text-zinc-400 group-hover:text-emerald-300 group-hover:translate-x-0.5 transition-all" />
+        <div
+          className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
+            isLight
+              ? "border-slate-200 bg-slate-50 group-hover:border-emerald-500 group-hover:bg-emerald-50"
+              : "border-zinc-700/80 bg-zinc-900/60 group-hover:border-emerald-400/70"
+          }`}
+        >
+          <ArrowRight
+            className={`w-4 h-4 group-hover:translate-x-0.5 transition-all ${
+              isLight
+                ? "text-slate-500 group-hover:text-emerald-700"
+                : "text-zinc-400 group-hover:text-emerald-300"
+            }`}
+          />
         </div>
       </div>
 
-      <p className="mt-3 text-xs text-zinc-400 group-hover:text-zinc-300 leading-relaxed">
+      <p
+        className={`mt-3 text-sm leading-relaxed ${
+          isLight
+            ? "text-slate-600 group-hover:text-slate-800"
+            : "text-zinc-400 group-hover:text-zinc-300"
+        }`}
+      >
         {desc}
       </p>
     </div>
@@ -2412,8 +2720,8 @@ function StatusBadge({
 }) {
   if (status === "DONE") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
-        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 font-semibold text-xs">
+        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
         <span>
           {t("status_done")} {message ? `(${message})` : ""}
         </span>
@@ -2422,16 +2730,15 @@ function StatusBadge({
   }
   if (status === "PROCESSING") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-sky-400 font-semibold">
-        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-sky-500/15 border border-sky-500/35 text-sky-700 dark:text-sky-300 font-semibold text-xs">
+        <Loader2 className="w-3.5 h-3.5 text-sky-500 animate-spin" />
         <span>{t("status_processing")}</span>
       </span>
     );
   }
   if (status === "SKIPPED") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-amber-400 font-semibold">
-        <Forward className="w-3.5 h-3.5 shrink-0" />
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/35 text-amber-700 dark:text-amber-300 font-semibold text-xs">
         <span>
           {t("status_skipped")} {message ? `- ${message}` : ""}
         </span>
@@ -2440,8 +2747,7 @@ function StatusBadge({
   }
   if (status === "FAILED") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-rose-400 font-semibold">
-        <XCircle className="w-3.5 h-3.5 shrink-0" />
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/35 text-rose-700 dark:text-rose-300 font-semibold text-xs">
         <span>
           {t("status_failed")} {message ? `: ${message}` : ""}
         </span>
@@ -2449,8 +2755,7 @@ function StatusBadge({
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 text-zinc-400">
-      <Clock className="w-3.5 h-3.5 shrink-0" />
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-slate-500/15 border border-slate-500/30 text-slate-600 dark:text-zinc-400 font-medium text-xs">
       <span>{t("status_pending")}</span>
     </span>
   );

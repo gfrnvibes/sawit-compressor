@@ -9,16 +9,26 @@ module.exports = {
     extend: {
       fontFamily: {
         sans: [
-          "var(--font-geist-sans)",
+          "var(--font-jakarta)",
+          "Plus Jakarta Sans",
           "Inter",
+          "Segoe UI",
+          "system-ui",
           "-apple-system",
           "BlinkMacSystemFont",
-          "Segoe UI",
           "Roboto",
           "sans-serif",
         ],
+        display: [
+          "var(--font-space)",
+          "Space Grotesk",
+          "Plus Jakarta Sans",
+          "Segoe UI",
+          "system-ui",
+          "sans-serif",
+        ],
         mono: [
-          "var(--font-geist-mono)",
+          "var(--font-mono)",
           "JetBrains Mono",
           "Cascadia Code",
           "Consolas",
