@@ -8,11 +8,19 @@ Dual-Mode Entry Point:
    python sawit.py --headless --profile production --input "D:\\Path\\Folder" --overwrite-confirm
 """
 import argparse
+import os
 import socket
 import sys
 import threading
 import time
 import webbrowser
+
+# PyInstaller --windowed mode sets sys.stdout / sys.stderr to None on Windows,
+# which crashes libraries like Uvicorn that call .isatty() during logging setup.
+if sys.stdout is None:
+    sys.stdout = open(os.devnull, "w", encoding="utf-8")
+if sys.stderr is None:
+    sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
 from core.config import (
     APP_NAME,
@@ -256,7 +264,13 @@ def run_nextjs_desktop(
     port = _find_available_port(preferred_port)
     url = f"http://127.0.0.1:{port}"
 
-    server_cfg = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+    server_cfg = uvicorn.Config(
+        app,
+        host="127.0.0.1",
+        port=port,
+        log_level="warning",
+        log_config=None,
+    )
     server = uvicorn.Server(server_cfg)
     srv_thread = threading.Thread(target=server.run, daemon=True)
     srv_thread.start()

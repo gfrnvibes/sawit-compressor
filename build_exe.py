@@ -72,6 +72,17 @@ def build_executable(skip_web: bool = False, make_zip: bool = True) -> int:
         "--collect-all", "pillow_heif",
         "--collect-all", "webview",
         "--exclude-module", "onnxruntime",
+        "--exclude-module", "pytest",
+        "--exclude-module", "matplotlib",
+        "--exclude-module", "scipy",
+        "--exclude-module", "pandas",
+        "--exclude-module", "IPython",
+        "--exclude-module", "PyQt5",
+        "--exclude-module", "PyQt6",
+        "--exclude-module", "PySide2",
+        "--exclude-module", "PySide6",
+        "--exclude-module", "pydoc",
+        "--exclude-module", "doctest",
     ]
 
     for bin_path in ff_bins:
@@ -86,6 +97,13 @@ def build_executable(skip_web: bool = False, make_zip: bool = True) -> int:
         return res.returncode
 
     dist_dir = BASE_DIR / "dist" / "SawIt"
+    # Prune redundant OpenCV FFmpeg video I/O DLL (~39 MB); pdf2docx only uses image/contour ops
+    internal_cv2 = dist_dir / "_internal" / "cv2"
+    if internal_cv2.exists():
+        for dll in internal_cv2.glob("opencv_videoio_ffmpeg*.dll"):
+            dll.unlink(missing_ok=True)
+            print(f"[2.5/4] Pruned redundant DLL: {dll.name}")
+
     print(f"[3/4] Standalone build ready at: {dist_dir}")
 
     if make_zip and dist_dir.exists():
