@@ -187,8 +187,89 @@ def verify_cli_production_profile() -> None:
     )
 
 
+def verify_universal_converter_and_pdf_studio() -> None:
+    print("\n[4/6] Verifying Universal Converter & PDF Toolkit Studio Engines...")
+    from core.engines.converter import (
+        convert_image_format,
+        convert_video_or_audio,
+        images_to_pdf,
+        merge_pdfs,
+        office_to_pdf,
+        pdf_to_images,
+        pdf_to_word_docx,
+        split_pdf,
+    )
+
+    conv_dir = SANDBOX_DIR / "converted_out"
+    conv_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Video -> MKV & Extract MP3 Audio
+    ok_mkv, out_mkv = convert_video_or_audio(
+        SANDBOX_DIR / "Sample_Clip.mp4", conv_dir / "Clip_Conv.mkv", target_format="mkv"
+    )
+    assert ok_mkv and Path(out_mkv).exists(), f"Video->MKV failed: {out_mkv}"
+
+    ok_mp3, out_mp3 = convert_video_or_audio(
+        SANDBOX_DIR / "Sample_Clip.mp4", conv_dir / "Extracted_Audio.mp3", target_format="mp3"
+    )
+    assert ok_mp3 and Path(out_mp3).exists(), f"Video->MP3 failed: {out_mp3}"
+    print("  - Video -> MKV & Video -> MP3 Audio Extraction verified!")
+
+    # 2. Image -> WEBP, PNG & Multi-Size .ICO
+    ok_webp, out_webp = convert_image_format(
+        SANDBOX_DIR / "Raw_Product_Photo.jpg", conv_dir / "Photo.webp", target_format="webp"
+    )
+    assert ok_webp and Path(out_webp).exists(), f"JPG->WEBP failed: {out_webp}"
+
+    ok_ico, out_ico = convert_image_format(
+        SANDBOX_DIR / "Size Chart.jpg", conv_dir / "AppIcon.ico", target_format="ico"
+    )
+    assert ok_ico and Path(out_ico).exists(), f"Image->ICO failed: {out_ico}"
+    print("  - Image -> WEBP & Multi-Size Windows .ICO Generator verified!")
+
+    # 3. Images -> Combined PDF (A4 Portrait)
+    img_pdf_out = conv_dir / "Combined_Photos.pdf"
+    ok_ipdf, msg_ipdf = images_to_pdf(
+        [SANDBOX_DIR / "Raw_Product_Photo.jpg", SANDBOX_DIR / "Size Chart.jpg"],
+        img_pdf_out,
+        page_layout="a4_portrait",
+    )
+    assert ok_ipdf and img_pdf_out.exists(), f"Images->PDF failed: {msg_ipdf}"
+
+    # 4. Merge PDFs & Split PDF
+    merged_pdf_out = conv_dir / "Merged_Document.pdf"
+    ok_merge, msg_merge = merge_pdfs(
+        [SANDBOX_DIR / "Catalog_Brochure.pdf", img_pdf_out], merged_pdf_out
+    )
+    assert ok_merge and merged_pdf_out.exists(), f"Merge PDF failed: {msg_merge}"
+    with fitz.open(merged_pdf_out) as mdoc:
+        assert mdoc.page_count == 3, f"Expected 3 merged pages, got {mdoc.page_count}"
+
+    ok_split, msg_split = split_pdf(
+        merged_pdf_out, conv_dir, page_range_str="1-2", single_file_extract=True
+    )
+    assert ok_split, f"Split PDF failed: {msg_split}"
+
+    # 5. PDF -> Images
+    ok_p2i, msg_p2i = pdf_to_images(
+        merged_pdf_out, conv_dir / "pdf_pages", image_format="jpg", dpi=120, page_range_str="1-2"
+    )
+    assert ok_p2i, f"PDF->Images failed: {msg_p2i}"
+    print("  - PDF Studio (Images->PDF, Merge PDF, Split PDF, PDF->Images) verified!")
+
+    # 6. PDF <-> Office (.DOCX <-> .PDF)
+    out_docx = conv_dir / "Brochure_Editable.docx"
+    ok_p2d, msg_p2d = pdf_to_word_docx(SANDBOX_DIR / "Catalog_Brochure.pdf", out_docx)
+    assert ok_p2d and out_docx.exists(), f"PDF->DOCX failed: {msg_p2d}"
+
+    out_off_pdf = conv_dir / "Report_From_Docx.pdf"
+    ok_o2p, msg_o2p = office_to_pdf(SANDBOX_DIR / "Report_Presentation.docx", out_off_pdf)
+    assert ok_o2p and out_off_pdf.exists(), f"Office->PDF failed: {msg_o2p}"
+    print("  - Office <-> PDF (PDF->Word .DOCX & Word .DOCX->PDF) verified!")
+
+
 def verify_gui_smoke_test() -> None:
-    print("\n[4/6] Running PySide6 GUI Window & Preview Dialog Offscreen Smoke Test...")
+    print("\n[5/6] Running PySide6 ArtCraft Studio GUI, ConverterPanel & PreviewDialog Smoke Test...")
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     from PySide6.QtWidgets import QApplication
     from core.config import ConfigManager
@@ -200,6 +281,10 @@ def verify_gui_smoke_test() -> None:
     i18n = I18nManager("id")
     db = DatabaseManager()
     win = SawItMainWindow(cfg, i18n, db)
+
+    # Test ArtCraft Sidebar & Bento navigation across all studio pages
+    for nav_target in ("home", "compress", "conv_video", "conv_image", "conv_pdf", "conv_office", "settings", "logs"):
+        win._navigate_to(nav_target)
 
     # Enqueue sandbox items into GUI and test PreviewDialog Prev/Next navigation
     win._handle_added_paths([str(SANDBOX_DIR)])
@@ -214,12 +299,13 @@ def verify_gui_smoke_test() -> None:
     for lang_code in SUPPORTED_LANGUAGES:
         i18n.set_language(lang_code)
     win.close()
-    print("  - PySide6 SawItMainWindow & FilePreviewDialog instantiated and verified across all 6 languages cleanly!")
+    print("  - PySide6 ArtCraft Studio Window, ConverterPanel & PreviewDialog verified across all 6 languages!")
 
 
 if __name__ == "__main__":
     generate_sandbox_samples()
     verify_i18n_and_hardware()
     verify_cli_production_profile()
+    verify_universal_converter_and_pdf_studio()
     verify_gui_smoke_test()
     print("\n✅ ALL SAWIT TESTS PASSED SUCCESSFULLY!")

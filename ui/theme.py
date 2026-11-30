@@ -1,9 +1,10 @@
 """
-SawIt (Saw it) — Modern Design System, Crisp Static Typography & FontAwesome Icon Helper
-- Large / Heading Font: Space Grotesk (Static Medium, SemiBold, Bold TTFs for crisp DirectWrite hinting)
+SawIt (Saw it) v2.0 — ArtCraft-Inspired Obsidian Design System & Typography
+- Large / Heading Font: Space Grotesk (Static Regular, Medium, SemiBold, Bold TTFs)
 - Small / Body & UI Controls Font: Bricolage Grotesque (Static Regular, Medium, SemiBold, Bold TTFs)
 - Icons: FontAwesome 6 via qtawesome
-- Modern Card Containers (replaces legacy QGroupBox border-cut titles) & high-contrast Tab Bar
+- Aesthetic: Inspired by app.getartcraft.com (Deep Obsidian Charcoal #0e0f12, Left Sidebar #14161a,
+  Bento Tool Cards #17191e with #262932 1px borders, colored icon badges, and high-contrast white CTA buttons)
 """
 from pathlib import Path
 
@@ -25,7 +26,6 @@ BODY_FONT_FAMILY = "Bricolage Grotesque"
 def load_custom_fonts() -> tuple[str, str]:
     """
     Load static weight TTF files for Space Grotesk and Bricolage Grotesque into QFontDatabase.
-    Using static weight TTFs instead of variable fonts prevents blurry faux-bold synthesis on Windows Qt.
     """
     global HEADING_FONT_FAMILY, BODY_FONT_FAMILY
 
@@ -72,10 +72,7 @@ def fa_icon(name: str, color: str = "#10b981", scale_factor: float = 1.0) -> QIc
 
 def configure_combo_no_elide(combo) -> None:
     """
-    Ensure a QComboBox and its dropdown popup menu NEVER truncate or elide text with '...':
-    1. Disables text elide mode on the popup view (Qt.TextElideMode.ElideNone)
-    2. Sets SizeAdjustPolicy.AdjustToContents
-    3. Dynamically expands the popup view minimum width to fit the longest item + icon + padding.
+    Ensure a QComboBox and its dropdown popup menu NEVER truncate or elide text with '...'.
     """
     from PySide6.QtCore import Qt
     from PySide6.QtWidgets import QComboBox
@@ -93,7 +90,7 @@ def configure_combo_no_elide(combo) -> None:
             max_text_w = w
 
     if max_text_w > 0:
-        total_w = max_text_w + 68  # Icon + left/right padding + drop-down chevron arrow
+        total_w = max_text_w + 68
         if view is not None:
             view.setMinimumWidth(total_w)
         if combo.minimumWidth() < total_w:
@@ -102,8 +99,8 @@ def configure_combo_no_elide(combo) -> None:
 
 def build_stylesheet(theme: str = "dark") -> str:
     """
-    Generate complete modern QSS with Space Grotesk for large headings,
-    Bricolage Grotesque for body/small text, clean Settings Cards, and custom SVG controls.
+    Generate ArtCraft-inspired Obsidian Charcoal / Light QSS with Left Sidebar,
+    Bento Tool Cards, Space Grotesk headings, and Bricolage Grotesque body controls.
     """
     chev_down = (ICONS_DIR / "chevron-down.svg").as_posix()
     chev_up = (ICONS_DIR / "chevron-up.svg").as_posix()
@@ -114,47 +111,54 @@ def build_stylesheet(theme: str = "dark") -> str:
     ).as_posix()
 
     if theme == "light":
-        bg_main = "#f1f5f9"
+        bg_main = "#f4f5f7"
+        bg_sidebar = "#ffffff"
         bg_card = "#ffffff"
         bg_section = "#f8fafc"
-        bg_alt = "#f8fafc"
+        bg_alt = "#f1f5f9"
         bg_input = "#ffffff"
-        bg_hover = "#e2e8f0"
-        text_main = "#0f172a"
-        text_muted = "#475569"
-        border_col = "#cbd5e1"
-        border_subtle = "#e2e8f0"
+        bg_hover = "#eef2f6"
+        nav_active_bg = "#e2e8f0"
+        text_main = "#090a0f"
+        text_muted = "#64748b"
+        border_col = "#e2e8f0"
+        border_subtle = "#f1f5f9"
         accent_green = "#059669"
         accent_amber = "#d97706"
         scroll_track = "#f1f5f9"
         scroll_thumb = "#cbd5e1"
         scroll_thumb_hover = "#059669"
-        table_header_bg = "#f1f5f9"
+        table_header_bg = "#f8fafc"
         table_header_fg = "#0f172a"
         sel_bg = "rgba(16, 185, 129, 0.14)"
         tab_active_bg = "#059669"
-        tab_active_fg = "#ffffff"
+        cta_bg = "#090a0f"
+        cta_fg = "#ffffff"
     else:
-        bg_main = "#0b1120"
-        bg_card = "#111a2e"
-        bg_section = "#16213a"
-        bg_alt = "#16223b"
-        bg_input = "#192642"
-        bg_hover = "#223357"
-        text_main = "#f8fafc"
-        text_muted = "#94a3b8"
-        border_col = "#2a3b5c"
-        border_subtle = "#1e2c47"
+        # ArtCraft Obsidian Charcoal Dark Palette
+        bg_main = "#0d0e11"
+        bg_sidebar = "#131519"
+        bg_card = "#17191f"
+        bg_section = "#17191f"
+        bg_alt = "#1b1e26"
+        bg_input = "#1c1f27"
+        bg_hover = "#232731"
+        nav_active_bg = "#232731"
+        text_main = "#f4f4f6"
+        text_muted = "#8e929f"
+        border_col = "#262934"
+        border_subtle = "#1e2029"
         accent_green = "#10b981"
         accent_amber = "#f59e0b"
-        scroll_track = "#0f172a"
-        scroll_thumb = "#334155"
+        scroll_track = "#131519"
+        scroll_thumb = "#2e3240"
         scroll_thumb_hover = "#10b981"
-        table_header_bg = "#16223b"
-        table_header_fg = "#fbbf24"
+        table_header_bg = "#17191f"
+        table_header_fg = "#e4e4e7"
         sel_bg = "rgba(16, 185, 129, 0.22)"
         tab_active_bg = "#059669"
-        tab_active_fg = "#ffffff"
+        cta_bg = "#ffffff"
+        cta_fg = "#090a0f"
 
     return f"""
 /* ================= BASE & TYPOGRAPHY ================= */
@@ -171,17 +175,121 @@ QLabel {{
     font-size: 13px;
 }}
 
-/* Large Text / Headings use Space Grotesk */
+/* ================= ARTCRAFT LEFT SIDEBAR ================= */
+QFrame#ArtCraftSidebar {{
+    background-color: {bg_sidebar};
+    border-right: 1px solid {border_col};
+}}
+
+QFrame#ArtCraftTopBar {{
+    background-color: {bg_main};
+    border-bottom: 1px solid {border_col};
+}}
+
+QLabel#SidebarSectionLabel {{
+    font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    color: {text_muted};
+    letter-spacing: 1.4px;
+    padding: 10px 10px 3px 10px;
+}}
+
+QPushButton#SidebarNavBtn {{
+    font-family: '{BODY_FONT_FAMILY}', 'Segoe UI', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    color: {text_muted};
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    padding: 8px 12px;
+    text-align: left;
+}}
+QPushButton#SidebarNavBtn:hover {{
+    background-color: {bg_hover};
+    color: {text_main};
+}}
+QPushButton#SidebarNavBtn[active="true"] {{
+    background-color: {nav_active_bg};
+    color: {text_main};
+    font-weight: 700;
+    border-left: 3px solid {accent_green};
+}}
+
+QPushButton#SidebarWhiteCTA {{
+    font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    background-color: {cta_bg};
+    color: {cta_fg};
+    border: none;
+    border-radius: 7px;
+    padding: 10px 14px;
+}}
+QPushButton#SidebarWhiteCTA:hover {{
+    background-color: #10b981;
+    color: #05110d;
+}}
+
+/* ================= ARTCRAFT HERO & BENTO CARDS ================= */
+QLabel#HeroHeadline {{
+    font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
+    font-size: 30px;
+    font-weight: 700;
+    color: {text_main};
+    letter-spacing: -0.6px;
+}}
+
+QLabel#HeroSubtitle {{
+    font-family: '{BODY_FONT_FAMILY}', 'Segoe UI', sans-serif;
+    font-size: 14px;
+    color: {text_muted};
+}}
+
+QFrame#ArtCraftBentoCard {{
+    background-color: {bg_card};
+    border: 1px solid {border_col};
+    border-radius: 10px;
+}}
+QFrame#ArtCraftBentoCard:hover {{
+    background-color: {bg_hover};
+    border: 1px solid {accent_green};
+}}
+
+QLabel#BentoCardTitle {{
+    font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    color: {text_main};
+    letter-spacing: 0.6px;
+}}
+
+QLabel#BentoCardDesc {{
+    font-family: '{BODY_FONT_FAMILY}', 'Segoe UI', sans-serif;
+    font-size: 12px;
+    color: {text_muted};
+    line-height: 1.4;
+}}
+
+QFrame#BentoArrowBox {{
+    background-color: transparent;
+    border: 1px solid {border_col};
+    border-radius: 6px;
+}}
+
+/* ================= HEADINGS & MODERN CARDS ================= */
 QLabel#BrandTitle {{
     font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
-    font-size: 26px;
+    font-size: 20px;
     font-weight: 700;
-    color: {accent_green};
+    color: {text_main};
 }}
 
 QLabel#DropTitle {{
     font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
-    font-size: 19px;
+    font-size: 18px;
     font-weight: 700;
     color: {accent_green};
 }}
@@ -190,7 +298,7 @@ QLabel#CardHeaderTitle {{
     font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
     font-size: 15px;
     font-weight: 700;
-    color: {accent_green};
+    color: {text_main};
 }}
 
 QLabel#SectionHeading {{
@@ -199,17 +307,16 @@ QLabel#SectionHeading {{
     font-weight: 700;
 }}
 
-/* ================= MODERN CARDS & CONTAINERS ================= */
 QFrame#ControlCard {{
     background-color: {bg_card};
     border: 1px solid {border_col};
-    border-radius: 12px;
+    border-radius: 10px;
 }}
 
 QFrame#SettingsCard {{
     background-color: {bg_section};
     border: 1px solid {border_col};
-    border-radius: 12px;
+    border-radius: 10px;
 }}
 
 QFrame#CardDivider {{
@@ -217,40 +324,6 @@ QFrame#CardDivider {{
     max-height: 1px;
     min-height: 1px;
     border: none;
-}}
-
-/* ================= TABS ================= */
-QTabWidget::pane {{
-    border: 1px solid {border_col};
-    border-top-right-radius: 10px;
-    border-bottom-left-radius: 10px;
-    border-bottom-right-radius: 10px;
-    background-color: {bg_card};
-    top: -1px;
-}}
-QTabBar::tab {{
-    font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
-    font-size: 14px;
-    font-weight: 600;
-    background-color: {bg_section};
-    color: {text_muted};
-    padding: 10px 20px;
-    margin-right: 6px;
-    border: 1px solid {border_col};
-    border-bottom: none;
-    border-top-left-radius: 9px;
-    border-top-right-radius: 9px;
-}}
-QTabBar::tab:hover:!selected {{
-    color: {text_main};
-    background-color: {bg_hover};
-    border-color: {accent_green};
-}}
-QTabBar::tab:selected {{
-    background-color: {tab_active_bg};
-    color: {tab_active_fg};
-    border-color: {accent_green};
-    font-weight: 700;
 }}
 
 /* ================= BUTTONS ================= */
@@ -261,7 +334,7 @@ QPushButton {{
     background-color: {bg_input};
     color: {text_main};
     border: 1px solid {border_col};
-    border-radius: 8px;
+    border-radius: 7px;
     padding: 7px 14px;
 }}
 QPushButton:hover {{
@@ -279,19 +352,19 @@ QPushButton:disabled {{
 
 QPushButton#PrimaryStartButton {{
     font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
     background-color: #10b981;
     color: #04130e;
     border: none;
-    border-radius: 8px;
-    padding: 8px 22px;
+    border-radius: 7px;
+    padding: 8px 20px;
 }}
 QPushButton#PrimaryStartButton:hover {{
     background-color: #34d399;
 }}
 QPushButton#PrimaryStartButton:disabled {{
-    background-color: #334155;
+    background-color: #262934;
     color: #64748b;
 }}
 
@@ -305,7 +378,7 @@ QComboBox {{
     border: 1px solid {border_col};
     border-radius: 7px;
     padding: 4px 30px 4px 10px;
-    min-height: 20px;
+    min-height: 22px;
 }}
 QComboBox:hover {{
     border-color: {accent_green};
@@ -350,7 +423,7 @@ QSpinBox, QDoubleSpinBox, QLineEdit {{
     border: 1px solid {border_col};
     border-radius: 7px;
     padding: 4px 26px 4px 10px;
-    min-height: 20px;
+    min-height: 22px;
 }}
 QSpinBox:hover, QDoubleSpinBox:hover, QLineEdit:hover {{
     border-color: {accent_green};
@@ -366,7 +439,7 @@ QSpinBox::up-button, QDoubleSpinBox::up-button {{
     width: 24px;
     border-left: 1px solid {border_subtle};
     border-bottom: 1px solid {border_subtle};
-    border-top-right-radius: 8px;
+    border-top-right-radius: 7px;
     background: transparent;
 }}
 QSpinBox::down-button, QDoubleSpinBox::down-button {{
@@ -374,7 +447,7 @@ QSpinBox::down-button, QDoubleSpinBox::down-button {{
     subcontrol-position: bottom right;
     width: 24px;
     border-left: 1px solid {border_subtle};
-    border-bottom-right-radius: 8px;
+    border-bottom-right-radius: 7px;
     background: transparent;
 }}
 QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{
@@ -479,7 +552,7 @@ QTableWidget::item:selected {{
 }}
 QHeaderView::section {{
     font-family: '{HEADING_FONT_FAMILY}', 'Segoe UI', sans-serif;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
     background-color: {table_header_bg};
     color: {table_header_fg};
@@ -555,7 +628,7 @@ QProgressBar::chunk {{
 }}
 
 QPlainTextEdit {{
-    background-color: #090e1a;
+    background-color: #090b0e;
     color: #34d399;
     border: 1px solid {border_col};
     border-radius: 8px;

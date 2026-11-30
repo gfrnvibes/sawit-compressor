@@ -1,31 +1,57 @@
 <div align="center">
 
-# 🌴 SawIt (Saw it)
-### All-in-One Private Media & Document Compressor
+# 🌴 SawIt Studio (Saw it)
+### All-in-One Private Media & Document Compressor + Universal Converter Suite
 
-**"See bloated files? Saw It. Squeeze media & documents locally."**  
-*"Peras Ukuran File, Jaga Kualitasnya — 100% Lokal & Privat di PC Anda."*
+**"See bloated files? Saw It. Squeeze, convert & craft media and documents 100% locally."**  
+*"Pusat Kompresi & Konversi Segala Format File — 100% Lokal, Super Cepat & Privat di PC Anda."*
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-10b981?style=for-the-badge)](#%EF%B8%8F-cross-platform--legacy-pc-compatibility)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-38bdf8?style=for-the-badge)](https://www.python.org/)
-[![GUI](https://img.shields.io/badge/GUI-PySide6%20%2B%20FontAwesome-f59e0b?style=for-the-badge)](#%EF%B8%8F-desktop-gui-mode)
-[![Privacy](https://img.shields.io/badge/Privacy-100%25%20Offline-059669?style=for-the-badge)](#-why-sawit)
+[![UI](https://img.shields.io/badge/Studio_UI-ArtCraft_Obsidian_%2B_PySide6-a855f7?style=for-the-badge)](#%EF%B8%8F-artcraft-inspired-desktop-studio-ui)
+[![Privacy](https://img.shields.io/badge/Privacy-100%25%20Offline_%26_Hardened-059669?style=for-the-badge)](#-why-sawit-studio)
 
 </div>
 
 ---
 
-## 🌟 Why SawIt?
+## 🌟 Why SawIt Studio?
 
-**SawIt** (*Saw it* / *Sawit*) is a fast, 100% offline batch compressor for **Videos, Photos, PDFs, Office Documents (`.docx`/`.pptx`/`.xlsx`), Audio, and Animated GIFs**. Designed with both a modern **PySide6 Desktop GUI** and an automation-ready **Headless CLI**, SawIt cuts file sizes by **60%–90%** while keeping visual quality sharp.
+**SawIt Studio** (*Saw it* / *Sawit*) unifies **high-ratio batch file compression** and a **universal format converter & PDF toolkit** into one sleek desktop application (**PySide6 GUI**) and automation engine (**Headless CLI**).
 
 | Core Pillar | What It Means for You |
 | :--- | :--- |
-| 🔒 **100% Local & Private** | Zero cloud uploads, zero file size limits, zero watermarks. Sensitive company documents and personal media never leave your disk. |
-| 🖥️ **Runs on All Major OS** | Native support for **Windows 10/11**, **macOS (Apple Silicon & Intel)**, and **Linux** with automatic OS hardware detection. |
-| 🍃 **Legacy PC & Hardware Safe** | Works smoothly on older laptops & dual-core CPUs without dedicated GPUs. Includes **Eco CPU Mode** and in-memory processing to protect SSD lifespan and keep thermals cool. |
-| 🛡️ **Zero Corruption Guarantee** | Uses **Atomic File Replacement** (`<file>.sawit_tmp` ➔ integrity check ➔ `os.replace`) and **Smart Size Guard** (never inflates an already-optimal file). |
-| 🎨 **Modern UI & 6 Languages** | Crisp **Space Grotesk** & **Bricolage Grotesque** typography, **FontAwesome 6** vector icons, Dark/Light themes, and live switching across **EN, ID, MS, ES, RU, ZH**. |
+| 🗜️ **Batch Compressor + Universal Converter** | Compress Videos, Photos, PDFs, Office Docs, Audio & GIFs by **60%–90%**, OR convert across formats, merge/split PDFs, compile images to PDF, and convert **PDF ↔ Word (`.docx`)** in one place. |
+| 🎨 **ArtCraft-Inspired Obsidian UI** | Features a modern **Left Vertical Sidebar**, a **3×2 Bento Grid Home Dashboard** (*"What will you squeeze or convert today?"*), crisp static **Space Grotesk** & **Bricolage Grotesque** fonts, and **FontAwesome 6** icons. |
+| 🔒 **100% Offline & Hardened Security** | Zero cloud uploads, zero watermarks. Protected by **Anti-Command Injection** (`shell=False`), **Decompression Bomb Guard**, **ZIP Slip Traversal Guard**, and **Atomic File Replacement**. |
+| 🖥️ **Runs on All Major OS** | Native support for **Windows 10/11**, **macOS (Apple Silicon & Intel)**, and **Linux** with automatic GPU hardware detection. |
+| 🍃 **Legacy PC & Hardware Safe** | Works smoothly on older laptops & dual-core CPUs without dedicated GPUs. Includes **Eco CPU Mode (`--eco-cpu`)** and in-memory RAM processing to protect SSD lifespan and keep thermals cool. |
+
+---
+
+## 🧰 Complete Feature Matrix (Compress + Convert + PDF Studio)
+
+### 1. ⚡ Batch Media & Document Compressor
+- **Video**: `.MP4`, `.MOV`, `.MKV`, `.AVI`, `.WEBM`, `.WMV`, `.FLV`, `.TS`, `.MTS`, `.M2TS`, `.3GP` — `H.265 (HEVC)` / `H.264 (AVC)`, `CQ/CRF 18–35`, Resolution Limiter (**`8K / 4K / 2K / 1080p / 720p / 480p`**), FPS Limiter (`60 / 30 / 24 FPS`), Encoder Speed Preset, and Audio Mute/AAC.
+- **Photo / Image**: `.JPG`, `.JPEG`, `.PNG`, `.WEBP`, `.HEIC`, `.HEIF`, `.AVIF`, `.BMP`, `.TIFF`, `.ICO` — **Quality % Mode**, **Exact Target Size Range Mode (`Min–Max MB` via Binary Search + Lanczos Scaling)**, **Smart PNG Quantization** (70% smaller with alpha), and auto `.HEIC` ➔ `.JPG`.
+- **PDF & Office**: Downsamples internal PDF raster images (`150 / 120 / 72 DPI`) and compresses embedded media inside `.DOCX`, `.PPTX`, and `.XLSX` archives in-memory without touching text or layout.
+- **Audio & GIF**: Compresses `.WAV`, `.FLAC`, `.MP3`, `.M4A`, `.AAC`, `.OGG`, `.OPUS` and optimizes animated `.GIF` files via 2-pass palette generation.
+
+### 2. 🔄 Universal Converter & PDF Toolkit Studio
+- **🎬 Video, Audio & GIF Converter**:
+  - Convert freely between `.MP4`, `.MKV`, `.MOV`, `.WEBM`, `.AVI`, and animated `.GIF`.
+  - **Extract Audio from Video**: Turn any video clip into `.MP3`, `.WAV`, `.FLAC`, `.M4A`, or `.OGG` audio tracks.
+- **🖼️ Image Format & App Icon (`.ICO`) Converter**:
+  - Batch convert photos across `.WEBP`, `.JPG`, `.PNG`, `.AVIF`, `.TIFF`, `.BMP`.
+  - **Multi-Size `.ICO` Generator**: Create standard Windows application icons (`16x16` up to `256x256` embedded sizes) in one click.
+- **📄 PDF Studio Toolkit**:
+  - **Merge PDFs**: Combine multiple PDF files in custom order (with **▲ Move Up / ▼ Move Down** ordering) into a single optimized PDF.
+  - **Split / Extract PDF Pages**: Extract custom page ranges (e.g. `1-3, 5, 8-10`) or burst a PDF into individual 1-page files.
+  - **Images ➔ PDF**: Compile multiple photos into **1 combined PDF** (with `Fit to Image`, `A4 Portrait`, or `A4 Landscape` layout) or separate PDFs.
+  - **PDF ➔ Images**: Export PDF pages into high-resolution `.JPG` or `.PNG` images (`150 DPI` / `300 DPI`).
+- **📊 Office ↔ PDF Converter**:
+  - **PDF ➔ Word (`.DOCX`)**: Convert PDF documents into editable Microsoft Word `.docx` files (powered by lazy-loaded `pdf2docx` + `python-docx` with 0 MB idle memory overhead).
+  - **Office (`.DOCX` / `.PPTX` / `.XLSX`) ➔ PDF**: Convert Word, PowerPoint, and Excel documents into standalone PDFs offline.
 
 ---
 
@@ -40,34 +66,6 @@ SawIt automatically tests a 1-frame encode on startup to select the best encoder
 | **3** | **Intel QuickSync (QSV)** | Windows, Linux | `hevc_qsv` / `h264_qsv` | Older & Modern Intel Core CPUs with integrated HD/UHD/Iris Graphics |
 | **4** | **AMD AMF** | Windows | `hevc_amf` / `h264_amf` | AMD Radeon RX / Ryzen APU Graphics |
 | **5** | **Universal CPU + Eco Mode** | Windows, macOS, Linux | `libx265` / `libx264` | **Any Legacy PC / Older Laptop** without a dedicated GPU |
-
-### 🛡️ Hardware Safety & Eco Mode for Older Laptops
-- **Dedicated Media Chip**: On modern GPUs, SawIt uses the dedicated media encoder engine (NVENC/VideoToolbox/QSV) rather than maxing out 3D shader cores.
-- **Eco CPU Mode (`--eco-cpu`)**: On older CPUs or thin laptops, enabling **Eco CPU Mode** caps encoding threads to 50% of CPU cores—keeping temperatures cool, fan noise low, and your computer responsive for everyday multitasking.
-- **SSD Lifespan Friendly**: Photo target-size binary searches and Office/PDF image optimizations happen **100% in RAM (`io.BytesIO`)** and only write to disk once.
-
----
-
-## 🗂️ 5-in-1 Supported File Categories
-
-### 1. 🎬 Video (`.MP4`, `.MOV`, `.MKV`, `.AVI`, `.WEBM`, `.WMV`, `.FLV`, `.TS`, `.MTS`, `.M2TS`, `.3GP`)
-- **Codec & Quality**: `H.265 (HEVC)` or `H.264 (AVC)` with `CQ / CRF` control (`18` = Visually Lossless, `24` = Ideal Sweet Spot, `30` = Extreme Squeeze).
-- **Resolution Limiter**: Cap video resolution to **`8K UHD`**, **`4K UHD`**, **`2K QHD`**, **`1080p Full HD`**, **`720p HD`**, or **`480p SD`** (smaller videos are never upscaled).
-- **Frame Rate & Speed Presets**: Limit high-FPS videos (`60 / 30 / 24 FPS`), choose encoder speed (`Fast`, `Balanced`, `High Efficiency`), convert to `.MP4`, or `Mute` audio tracks.
-
-### 2. 🖼️ Photo & Images (`.JPG`, `.JPEG`, `.PNG`, `.WEBP`, `.HEIC`, `.HEIF`, `.AVIF`, `.BMP`, `.TIFF`, `.ICO`)
-- **Quality Percentage Mode (`1–100%`)** or **Exact Target Size Range Mode (`Min MB – Max MB`)** powered by Binary Search quality + Adaptive Lanczos Scaling.
-- **Smart PNG Quantization**: Cuts 32-bit RGBA `.PNG` sizes by up to **70%** while preserving full alpha transparency.
-- **iPhone `.HEIC` Auto-Conversion**: Automatically converts `.HEIC`/`.HEIF` photos to universal `.JPG` while preserving EXIF orientation.
-
-### 3. 📄 PDF Documents (`.PDF`)
-- Downsamples and re-compresses embedded raster images (`150 DPI High`, `120 DPI Balanced`, `72 DPI Extreme`) + runs stream deflate and level-4 garbage collection without touching selectable vector text, fonts, or bookmarks.
-
-### 4. 📊 Office Documents (`.DOCX`, `.PPTX`, `.XLSX`)
-- Inspects OpenXML media archives (`word/media/`, `ppt/media/`, `xl/media/`) and compresses bloated embedded pictures in-memory without altering document text, formulas, or slide animations.
-
-### 5. 🎵 Audio & Animated GIF (`.WAV`, `.FLAC`, `.MP3`, `.M4A`, `.AAC`, `.OGG`, `.OPUS`, `.GIF`)
-- Compresses audio streams to clean `AAC / MP3 / Opus / FLAC` bitrates and optimizes animated `.GIF` files using 2-pass `palettegen` / `paletteuse` filters.
 
 ---
 
@@ -85,30 +83,16 @@ Install Python dependencies:
 pip install -r requirements.txt
 ```
 
----
-
-### 2. 🖥️ Desktop GUI Mode
+### 2. 🖥️ ArtCraft-Inspired Desktop Studio UI
 Launch the desktop application:
 ```bash
 python sawit.py
 ```
-
-- **Unified Smart Drag & Drop**: Located directly inside the **Compression Queue** tab. Drag & drop files/folders anywhere, or **left-click the drop zone** to open File Explorer.
-- **Header & Per-Row Checkboxes**: Click the checkbox in the top-left table header to Select/Unselect All, or check individual files.
-- **Instant On-Demand Preview (`Space` / `Double-Click`)**: Preview photos, video keyframes + stream metadata, and PDF pages with **◀ Previous / Next ▶** navigation without slowing down batch compression.
-- **Rich Right-Click Context Menu**:
-  - 👁️ *Preview File (`Space` / `Double-Click`)*
-  - ⚡ *Compress Selected Only*
-  - 🔄 *Reset Status to Pending*
-  - 📂 *Show Original File / Compressed Output in File Explorer*
-  - 🗑️ *Remove Selected (`Delete`)*
-- **Flexible Output Location**: Save to an automatic subfolder (`SawIt_Compressed/`), pick a **Custom Output Folder**, or use **In-Place Atomic Overwrite** (protected by a strict localized 2-factor confirmation modal).
-
----
+- **Home Bento Dashboard**: Pick from 6 interactive studio cards (**Batch Compressor**, **Video & Audio Converter**, **Image & Icon Converter**, **Merge & Split PDF**, **Images ↔ PDF Studio**, **Office ↔ PDF Converter**).
+- **Left Sidebar Navigation**: Jump between *Home*, *Batch Compressor*, *Advanced Settings*, *Video & Audio*, *Image & Icon*, *PDF Toolkit*, *Office ↔ PDF*, and *Activity Logs* at any time.
+- **Interactive Queue & Preview**: Drag & drop files/folders (or left-click the drop zone to browse), check the top-left **Header Checkbox** to Select All, press `Space` or double-click to **Preview** with **◀ Prev / Next ▶**, or right-click to **Compress Selected Only**.
 
 ### 3. ⌨️ Headless CLI Mode (Automation & AI Agents)
-Run batch jobs directly from the terminal or automated scripts:
-
 ```bash
 # 1. Production Overwrite Profile (Video HEVC CQ24 + Photos strictly 1.0–2.0 MB)
 python sawit.py --headless --profile production --input "D:\Media\ProductShoot" --overwrite-confirm
@@ -127,7 +111,7 @@ python sawit.py --headless --input "./Videos" --video-codec h264 --video-cq 24 -
 ```text
 sawit-compressor/
 ├── sawit.py                # Dual-mode entry point (PySide6 GUI & Headless CLI router)
-├── requirements.txt        # Dependencies (PySide6, qtawesome, Pillow, pillow-heif, PyMuPDF, pyinstaller)
+├── requirements.txt        # Dependencies (PySide6, qtawesome, Pillow, pillow-heif, PyMuPDF, pdf2docx, python-docx)
 ├── build_exe.py            # Cross-platform PyInstaller builder (Windows, macOS, Linux)
 ├── assets/
 │   ├── fonts/              # Crisp static TTF weights for Space Grotesk & Bricolage Grotesque
@@ -144,39 +128,36 @@ sawit-compressor/
 │       ├── video_audio.py  # FFmpeg engine for Video (8K..480p, FPS, GPU/Eco), Audio, & 2-pass GIF
 │       ├── photo.py        # Pillow + pillow-heif engine (Quality %, Binary Search Target MB, PNG Quant)
 │       ├── pdf_doc.py      # PyMuPDF internal image downsampler & stream deflater
-│       └── office_doc.py   # OpenXML (.docx/.pptx/.xlsx) internal media compressor
+│       ├── office_doc.py   # OpenXML (.docx/.pptx/.xlsx) internal media compressor
+│       └── converter.py    # Universal Converter & PDF Studio Engine (Video/Audio, Image/ICO, PDF, Office<->PDF)
 ├── ui/
-│   ├── theme.py            # Design system, static Google Fonts loader, FontAwesome helper & QSS
-│   ├── main_window.py      # Main window, Unified Drag & Drop, Header Checkbox Table & Context Menu
+│   ├── theme.py            # ArtCraft Obsidian design system, static Google Fonts loader, & QSS
+│   ├── main_window.py      # Left Sidebar Navigation, Bento Home Dashboard, & Batch Compressor Queue
+│   ├── converter_panel.py  # Universal Converter & PDF Studio Workspace Panel
 │   ├── preview_dialog.py   # Lazy on-demand Photo/Video/PDF preview dialog with Prev/Next navigation
 │   ├── settings_panel.py   # Symmetrical 3-column settings panel with (?) tooltip badges
 │   ├── confirm_dialog.py   # Strict localized 2-factor overwrite confirmation dialog
 │   └── summary_support.py  # Batch completion summary card, category breakdown & support links
 └── tests/
-    └── test_sawit_e2e.py   # End-to-end automated test suite across all engines & GUI components
+    └── test_sawit_e2e.py   # End-to-end automated test suite across all compression & conversion engines
 ```
 
 ### Running the Automated Test Suite
-Verify all 5 compression engines, hardware detection, target-size accuracy (`1.0–2.0 MB`), and GUI dialogs in an isolated sandbox (`tests/sandbox/`):
-
 ```bash
 python tests/test_sawit_e2e.py
 ```
 
 ### Building a Standalone Executable (`SawIt.exe` / `SawIt.app`)
-Package SawIt into a standalone desktop bundle for your current operating system:
-
 ```bash
 python build_exe.py
 ```
-The compiled package will be available inside `dist/SawIt/`.
 
 ---
 
 ## ☕ Support & Donation
 
 **SawIt is 100% free, open-source, and has zero paywalls or ads.**  
-If SawIt has saved you gigabytes of storage and hours of transfer time, please consider supporting its ongoing development:
+If SawIt has saved you gigabytes of storage and hours of work, please consider supporting its ongoing development:
 
 | Region | Platform | Link |
 | :--- | :--- | :--- |
@@ -184,5 +165,3 @@ If SawIt has saved you gigabytes of storage and hours of transfer time, please c
 | 💖 **Global** | **GitHub Sponsors** | [https://github.com/sponsors/sawit](https://github.com/sponsors/sawit) |
 | 🇮🇩 **Indonesia** | **Saweria** | [https://saweria.co/sawit](https://saweria.co/sawit) |
 | 🇮🇩 **Indonesia** | **Trakteer** | [https://trakteer.id/sawit](https://trakteer.id/sawit) |
-
-*(Support URLs can be customized in [`core/config.py`](core/config.py) under `SUPPORT_LINKS`.)*
