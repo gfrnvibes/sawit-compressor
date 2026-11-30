@@ -1,14 +1,14 @@
 <div align="center">
 
-# 🌴 SawIt Studio (Saw it)
+# 🌴 SawIt Studio (Saw it) v2.0
 ### All-in-One Private Media & Document Compressor + Universal Converter Suite
 
 **"See bloated files? Saw It. Squeeze, convert & craft media and documents 100% locally."**  
 *"Pusat Kompresi & Konversi Segala Format File — 100% Lokal, Super Cepat & Privat di PC Anda."*
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-10b981?style=for-the-badge)](#%EF%B8%8F-cross-platform--legacy-pc-compatibility)
-[![Python](https://img.shields.io/badge/Python-3.11%2B-38bdf8?style=for-the-badge)](https://www.python.org/)
-[![UI](https://img.shields.io/badge/Studio_UI-ArtCraft_Obsidian_%2B_PySide6-a855f7?style=for-the-badge)](#%EF%B8%8F-artcraft-inspired-desktop-studio-ui)
+[![Frontend](https://img.shields.io/badge/UI-Next.js_15_%2B_Tailwind_CSS-a855f7?style=for-the-badge)](#%EF%B8%8F-desktop-app--web-studio-mode)
+[![Backend](https://img.shields.io/badge/Core-Python_3.11_%2B_FastAPI_%2B_PyWebView-38bdf8?style=for-the-badge)](#-project-structure--development)
 [![Privacy](https://img.shields.io/badge/Privacy-100%25%20Offline_%26_Hardened-059669?style=for-the-badge)](#-why-sawit-studio)
 
 </div>
@@ -17,15 +17,15 @@
 
 ## 🌟 Why SawIt Studio?
 
-**SawIt Studio** (*Saw it* / *Sawit*) unifies **high-ratio batch file compression** and a **universal format converter & PDF toolkit** into one sleek desktop application (**PySide6 GUI**) and automation engine (**Headless CLI**).
+**SawIt Studio** (*Saw it* / *Sawit*) unifies **high-ratio batch file compression** and a **universal format converter & PDF toolkit** into one sleek desktop application (**Next.js 15 + Tailwind CSS + PyWebView Native Window**) and automation engine (**Headless CLI**).
 
 | Core Pillar | What It Means for You |
 | :--- | :--- |
 | 🗜️ **Batch Compressor + Universal Converter** | Compress Videos, Photos, PDFs, Office Docs, Audio & GIFs by **60%–90%**, OR convert across formats, merge/split PDFs, compile images to PDF, and convert **PDF ↔ Word (`.docx`)** in one place. |
-| 🎨 **ArtCraft-Inspired Obsidian UI** | Features a modern **Left Vertical Sidebar**, a **3×2 Bento Grid Home Dashboard** (*"What will you squeeze or convert today?"*), crisp static **Space Grotesk** & **Bricolage Grotesque** fonts, and **FontAwesome 6** icons. |
+| 🎨 **Next.js ArtCraft-Inspired Obsidian UI** | Built with **Next.js 15 & Tailwind CSS** featuring subtle ambient mesh gradients, high-contrast typography, smooth hover lift & shimmer micro-animations, a **Left Vertical Sidebar**, and a **3×2 Bento Grid Home Dashboard**. |
+| 🪶 **Ultra-Lightweight Desktop Executable** | Uses **FastAPI + PyWebView** (powered by OS-native WebView2 / WebKit) instead of bulky 250 MB Qt bundles—delivering a native desktop window (`SawIt.exe`) that can also open in any browser (`--browser`). |
 | 🔒 **100% Offline & Hardened Security** | Zero cloud uploads, zero watermarks. Protected by **Anti-Command Injection** (`shell=False`), **Decompression Bomb Guard**, **ZIP Slip Traversal Guard**, and **Atomic File Replacement**. |
-| 🖥️ **Runs on All Major OS** | Native support for **Windows 10/11**, **macOS (Apple Silicon & Intel)**, and **Linux** with automatic GPU hardware detection. |
-| 🍃 **Legacy PC & Hardware Safe** | Works smoothly on older laptops & dual-core CPUs without dedicated GPUs. Includes **Eco CPU Mode (`--eco-cpu`)** and in-memory RAM processing to protect SSD lifespan and keep thermals cool. |
+| 🖥️ **All Major OS & Legacy PC Safe** | Runs on **Windows 10/11**, **macOS (Apple Silicon & Intel)**, and **Linux**. Includes **Eco CPU Mode (`--eco-cpu`)** and in-memory RAM processing to protect SSD lifespan and keep older laptops cool. |
 
 ---
 
@@ -72,9 +72,9 @@ SawIt automatically tests a 1-frame encode on startup to select the best encoder
 ## 🚀 Getting Started & How to Use
 
 ### 1. Prerequisites
-1. **Python 3.11+**
+1. **Python 3.11+** and **Node.js 18+** (only needed when rebuilding the Next.js frontend; pre-built static files are in `web/out/`).
 2. **FFmpeg & `ffprobe`** installed in your system `PATH`:
-   - **Windows**: `winget install Gyan.FFmpeg` (or download from [gyan.dev](https://www.gyan.dev/ffmpeg/builds/))
+   - **Windows**: `winget install Gyan.FFmpeg`
    - **macOS**: `brew install ffmpeg`
    - **Linux (Ubuntu/Debian)**: `sudo apt install ffmpeg`
 
@@ -83,14 +83,14 @@ Install Python dependencies:
 pip install -r requirements.txt
 ```
 
-### 2. 🖥️ ArtCraft-Inspired Desktop Studio UI
-Launch the desktop application:
+### 2. 🖥️ Desktop App & Web Studio Mode
 ```bash
+# Open SawIt Studio as a standalone native desktop window (PyWebView)
 python sawit.py
+
+# Or open SawIt Studio directly in your web browser (Chrome / Edge / Brave)
+python sawit.py --browser
 ```
-- **Home Bento Dashboard**: Pick from 6 interactive studio cards (**Batch Compressor**, **Video & Audio Converter**, **Image & Icon Converter**, **Merge & Split PDF**, **Images ↔ PDF Studio**, **Office ↔ PDF Converter**).
-- **Left Sidebar Navigation**: Jump between *Home*, *Batch Compressor*, *Advanced Settings*, *Video & Audio*, *Image & Icon*, *PDF Toolkit*, *Office ↔ PDF*, and *Activity Logs* at any time.
-- **Interactive Queue & Preview**: Drag & drop files/folders (or left-click the drop zone to browse), check the top-left **Header Checkbox** to Select All, press `Space` or double-click to **Preview** with **◀ Prev / Next ▶**, or right-click to **Compress Selected Only**.
 
 ### 3. ⌨️ Headless CLI Mode (Automation & AI Agents)
 ```bash
@@ -110,18 +110,16 @@ python sawit.py --headless --input "./Videos" --video-codec h264 --video-cq 24 -
 
 ```text
 sawit-compressor/
-├── sawit.py                # Dual-mode entry point (PySide6 GUI & Headless CLI router)
-├── requirements.txt        # Dependencies (PySide6, qtawesome, Pillow, pillow-heif, PyMuPDF, pdf2docx, python-docx)
-├── build_exe.py            # Cross-platform PyInstaller builder (Windows, macOS, Linux)
-├── assets/
-│   ├── fonts/              # Crisp static TTF weights for Space Grotesk & Bricolage Grotesque
-│   └── icons/              # Custom SVG indicators for dropdown chevrons & checkboxes
+├── sawit.py                # Dual-mode entry point (PyWebView Desktop App, Browser Mode & Headless CLI)
+├── requirements.txt        # Lightweight Python dependencies (FastAPI, Uvicorn, PyWebView, Pillow, PyMuPDF, pdf2docx)
+├── build_exe.py            # Cross-platform PyInstaller builder bundling Next.js static export into SawIt.exe
 ├── core/
+│   ├── api_server.py       # Local FastAPI REST bridge, native OS file dialogs, & Next.js static file server
 │   ├── config.py           # Settings manager, file categories, & community support URLs
 │   ├── i18n.py             # Auto-detect OS locale & 6-language translation catalog + tooltips
 │   ├── hardware.py         # Cross-OS GPU detector (NVENC -> VideoToolbox -> QSV -> AMF -> CPU + Eco Mode)
 │   ├── database.py         # SQLite queue manager, resume history, & lifetime space saved stats
-│   ├── logger.py           # Rotating file logger (sawit.log) & live GUI callback handler
+│   ├── logger.py           # Rotating file logger (sawit.log) & live log buffer
 │   ├── profiles.py         # Built-in presets & Production Overwrite profile
 │   ├── worker.py           # Recursive scanner, batch worker, Atomic Overwrite & Smart Size Guard
 │   └── engines/
@@ -130,25 +128,27 @@ sawit-compressor/
 │       ├── pdf_doc.py      # PyMuPDF internal image downsampler & stream deflater
 │       ├── office_doc.py   # OpenXML (.docx/.pptx/.xlsx) internal media compressor
 │       └── converter.py    # Universal Converter & PDF Studio Engine (Video/Audio, Image/ICO, PDF, Office<->PDF)
-├── ui/
-│   ├── theme.py            # ArtCraft Obsidian design system, static Google Fonts loader, & QSS
-│   ├── main_window.py      # Left Sidebar Navigation, Bento Home Dashboard, & Batch Compressor Queue
-│   ├── converter_panel.py  # Universal Converter & PDF Studio Workspace Panel
-│   ├── preview_dialog.py   # Lazy on-demand Photo/Video/PDF preview dialog with Prev/Next navigation
-│   ├── settings_panel.py   # Symmetrical 3-column settings panel with (?) tooltip badges
-│   ├── confirm_dialog.py   # Strict localized 2-factor overwrite confirmation dialog
-│   └── summary_support.py  # Batch completion summary card, category breakdown & support links
+├── web/                    # Next.js 15 + Tailwind CSS ArtCraft Studio Frontend
+│   ├── app/
+│   │   ├── globals.css     # Ambient mesh gradients, hover glow lifts, shimmer progress bar & scrollbars
+│   │   ├── layout.tsx      # Root layout with Next.js default system/Geist typography
+│   │   └── page.tsx        # Complete ArtCraft Sidebar, Bento Home Dashboard, Queue, Converter & Modals
+│   ├── out/                # Compiled static HTML/CSS/JS bundle served offline by SawIt
+│   ├── next.config.mjs     # Static export configuration (`output: "export"`)
+│   └── package.json        # Next.js, React 19, Tailwind CSS, & Lucide Icons
 └── tests/
-    └── test_sawit_e2e.py   # End-to-end automated test suite across all compression & conversion engines
+    └── test_sawit_e2e.py   # End-to-end automated test suite across all engines & FastAPI/Next.js bridge
 ```
 
-### Running the Automated Test Suite
+### Rebuilding the Next.js Frontend & Standalone Executable (`SawIt.exe`)
 ```bash
+# 1. Rebuild the Next.js static frontend (if you modify web/app/page.tsx)
+cd web && npm run build && cd ..
+
+# 2. Run the end-to-end verification test suite
 python tests/test_sawit_e2e.py
-```
 
-### Building a Standalone Executable (`SawIt.exe` / `SawIt.app`)
-```bash
+# 3. Build standalone SawIt.exe with PyInstaller
 python build_exe.py
 ```
 

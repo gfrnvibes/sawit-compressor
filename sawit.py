@@ -1,15 +1,18 @@
 """
-SawIt (Saw it) — All-in-One Private Media & Document Compressor
+SawIt Studio (Saw it) v2.0 — All-in-One Private Media & Document Compressor + Universal Converter
 Dual-Mode Entry Point:
-1. Desktop GUI Mode (default):
+1. Desktop App Mode (Next.js ArtCraft UI inside a native PyWebView window):
    python sawit.py
+   (Or open in external browser with: python sawit.py --browser)
 2. Headless CLI Mode (for AI Agent & Power User automation):
    python sawit.py --headless --profile production --input "D:\\Path\\Folder" --overwrite-confirm
-   python sawit.py --headless --input "D:\\Folder" --types video,photo,pdf --photo-min-mb 1.0 --photo-max-mb 2.0 --video-cq 24 --overwrite --overwrite-confirm --lang id
 """
 import argparse
+import socket
 import sys
-from pathlib import Path
+import threading
+import time
+import webbrowser
 
 from core.config import (
     APP_NAME,
@@ -37,7 +40,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--headless",
         action="store_true",
-        help="Run in headless CLI mode without opening the PySide6 GUI window.",
+        help="Run in headless CLI mode without opening the desktop UI.",
+    )
+    parser.add_argument(
+        "--browser",
+        action="store_true",
+        help="Open the Next.js Studio UI in your default web browser instead of a standalone desktop window.",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=18765,
+        help="Localhost port for the SawIt Studio backend server (default: 18765).",
     )
     parser.add_argument(
         "--input", "-i",
@@ -117,7 +131,6 @@ def run_headless_cli(args: argparse.Namespace) -> int:
     db = DatabaseManager()
     caps = detect_hardware()
 
-    # Work on an isolated copy of settings for CLI run
     settings = dict(config.data)
     settings["categories"] = dict(config.data.get("categories", {}))
 
@@ -161,7 +174,6 @@ def run_headless_cli(args: argparse.Namespace) -> int:
         logger.error("No input path specified. Use --input <path> in --headless mode.")
         return 1
 
-    # Strict safety check for overwrite mode in CLI
     if settings.get("output_mode") == "overwrite" and not args.overwrite_confirm:
         kw = i18n.get_overwrite_keyword()
         logger.error(
@@ -215,35 +227,75 @@ def run_headless_cli(args: argparse.Namespace) -> int:
     return 0 if summary.failed_count == 0 else 3
 
 
-def run_gui(initial_inputs: list[str] | None = None, lang_override: str | None = None) -> int:
-    from PySide6.QtCore import Qt
-    from PySide6.QtGui import QGuiApplication
-    from PySide6.QtWidgets import QApplication
-    from ui.main_window import SawItMainWindow
-    from ui.theme import apply_crisp_app_font, load_custom_fonts
+def _find_available_port(preferred: int = 18765) -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        if s.connect_ex(("127.0.0.1", preferred)) != 0:
+            return preferred
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
 
-    QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
-        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
-    )
 
-    app = QApplication(sys.argv)
-    app.setApplicationName(APP_NAME)
-    app.setApplicationVersion(APP_VERSION)
-    load_custom_fonts()
-    apply_crisp_app_font(app)
+def run_nextjs_desktop(
+    initial_inputs: list[str] | None = None,
+    lang_override: str | None = None,
+    open_in_browser: bool = False,
+    preferred_port: int = 18765,
+) -> int:
+    import uvicorn
+    from core.api_server import app, mount_nextjs_static, state
 
-    config = ConfigManager()
     if lang_override:
-        config.set("language", lang_override)
-    i18n = I18nManager(initial_lang=config.get("language", "auto"))
-    db = DatabaseManager()
+        state.config.set("language", lang_override)
+        state.i18n.set_language(lang_override)
 
-    window = SawItMainWindow(config=config, i18n=i18n, db=db)
     if initial_inputs:
-        scan_inputs_to_queue(initial_inputs, config.data, db)
-        window._refresh_table_from_db()
-    window.show()
-    return app.exec()
+        scan_inputs_to_queue(initial_inputs, state.config.data, state.db)
+
+    mount_nextjs_static()
+    port = _find_available_port(preferred_port)
+    url = f"http://127.0.0.1:{port}"
+
+    server_cfg = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+    server = uvicorn.Server(server_cfg)
+    srv_thread = threading.Thread(target=server.run, daemon=True)
+    srv_thread.start()
+
+    # Wait briefly for local server socket readiness
+    for _ in range(30):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            if sock.connect_ex(("127.0.0.1", port)) == 0:
+                break
+        time.sleep(0.05)
+
+    logger.info(f"SawIt Next.js Studio UI running locally at {url}")
+
+    if not open_in_browser:
+        try:
+            import webview
+            win = webview.create_window(
+                title=f"{APP_NAME} Studio v{APP_VERSION}",
+                url=url,
+                width=1280,
+                height=820,
+                min_size=(960, 640),
+                background_color="#0b0c10",
+            )
+            state.webview_window = win
+            webview.start(debug=False)
+            return 0
+        except Exception as exc:
+            logger.warning(f"PyWebView window fallback to system browser ({exc})")
+
+    webbrowser.open(url)
+    print(f"🌴 {APP_NAME} Studio is open in your browser at: {url}")
+    print("Press Ctrl+C to stop.")
+    try:
+        while srv_thread.is_alive():
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        pass
+    return 0
 
 
 def main() -> int:
@@ -252,7 +304,12 @@ def main() -> int:
 
     if args.headless:
         return run_headless_cli(args)
-    return run_gui(initial_inputs=args.input, lang_override=args.lang)
+    return run_nextjs_desktop(
+        initial_inputs=args.input,
+        lang_override=args.lang,
+        open_in_browser=args.browser,
+        preferred_port=args.port,
+    )
 
 
 if __name__ == "__main__":

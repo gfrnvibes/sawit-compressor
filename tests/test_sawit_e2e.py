@@ -268,38 +268,27 @@ def verify_universal_converter_and_pdf_studio() -> None:
     print("  - Office <-> PDF (PDF->Word .DOCX & Word .DOCX->PDF) verified!")
 
 
-def verify_gui_smoke_test() -> None:
-    print("\n[5/6] Running PySide6 ArtCraft Studio GUI, ConverterPanel & PreviewDialog Smoke Test...")
-    os.environ["QT_QPA_PLATFORM"] = "offscreen"
-    from PySide6.QtWidgets import QApplication
-    from core.config import ConfigManager
-    from ui.main_window import SawItMainWindow
-    from ui.preview_dialog import FilePreviewDialog
+def verify_nextjs_and_fastapi_bridge() -> None:
+    print("\n[5/6] Verifying Next.js Static Build & FastAPI Backend Bridge...")
+    from core.api_server import NEXT_OUT_DIR, get_app_state, preview_file, update_settings, SettingsUpdateReq
 
-    app = QApplication.instance() or QApplication([])
-    cfg = ConfigManager()
-    i18n = I18nManager("id")
-    db = DatabaseManager()
-    win = SawItMainWindow(cfg, i18n, db)
+    index_html = NEXT_OUT_DIR / "index.html"
+    assert index_html.exists(), f"Next.js static build missing at {index_html}"
+    print(f"  - Next.js static bundle verified at {index_html} ({format_bytes(index_html.stat().st_size)})")
 
-    # Test ArtCraft Sidebar & Bento navigation across all studio pages
-    for nav_target in ("home", "compress", "conv_video", "conv_image", "conv_pdf", "conv_office", "settings", "logs"):
-        win._navigate_to(nav_target)
-
-    # Enqueue sandbox items into GUI and test PreviewDialog Prev/Next navigation
-    win._handle_added_paths([str(SANDBOX_DIR)])
-    items = db.get_all_queue_items()
-    assert len(items) > 0, "GUI should have queued items from sandbox"
-    preview_dlg = FilePreviewDialog(i18n, items, current_index=0, parent=win)
-    preview_dlg.go_next()
-    preview_dlg.go_prev()
-    preview_dlg.close()
-
-    # Test live language switching across all 6 languages
+    # Verify /api/state across all 6 languages
     for lang_code in SUPPORTED_LANGUAGES:
-        i18n.set_language(lang_code)
-    win.close()
-    print("  - PySide6 ArtCraft Studio Window, ConverterPanel & PreviewDialog verified across all 6 languages!")
+        state_data = update_settings(SettingsUpdateReq(updates={}, language=lang_code))
+        assert state_data["language"] == lang_code
+        assert "translations" in state_data
+        assert "hardware" in state_data
+
+    # Verify /api/preview on Photo, Video, and PDF
+    p_photo = preview_file(path=str(SANDBOX_DIR / "Raw_Product_Photo.jpg"))
+    assert p_photo["data_url"] and p_photo["data_url"].startswith("data:image/png;base64,")
+    p_pdf = preview_file(path=str(SANDBOX_DIR / "Catalog_Brochure.pdf"))
+    assert p_pdf["data_url"] and p_pdf["data_url"].startswith("data:image/png;base64,")
+    print("  - FastAPI /api/state (all 6 languages) & /api/preview (Photo/PDF base64) verified cleanly!")
 
 
 if __name__ == "__main__":
@@ -307,5 +296,5 @@ if __name__ == "__main__":
     verify_i18n_and_hardware()
     verify_cli_production_profile()
     verify_universal_converter_and_pdf_studio()
-    verify_gui_smoke_test()
+    verify_nextjs_and_fastapi_bridge()
     print("\n✅ ALL SAWIT TESTS PASSED SUCCESSFULLY!")

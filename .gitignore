@@ -25,3 +25,7 @@ venv/
 env/
 .idea/
 .vscode/
+
+# Next.js build cache & node_modules
+web/node_modules/
+web/.next/

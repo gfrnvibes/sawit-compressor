@@ -1068,22 +1068,15 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
 
 def detect_os_language() -> str:
     """
-    Auto-detect OS locale using PySide6 QLocale (if available) or Python's locale/env.
+    Auto-detect OS locale using Python's locale/env.
     Maps to one of ['id', 'ms', 'en', 'es', 'ru', 'zh'], with 'en' as fallback.
     """
     raw_locale = ""
     try:
-        from PySide6.QtCore import QLocale
-        raw_locale = QLocale.system().name()
+        loc = locale.getlocale()[0] or ""
+        raw_locale = loc
     except Exception:
-        pass
-
-    if not raw_locale:
-        try:
-            loc = locale.getlocale()[0] or ""
-            raw_locale = loc
-        except Exception:
-            raw_locale = os.environ.get("LANG", "en_US")
+        raw_locale = os.environ.get("LANG", "en_US")
 
     norm = raw_locale.lower().replace("-", "_")
     if norm.startswith("id") or "indonesian" in norm:

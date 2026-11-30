@@ -1,18 +1,30 @@
 """
-SawIt (Saw it) — Cross-Platform PyInstaller Standalone Builder
-Builds standalone desktop executables on Windows (SawIt.exe), macOS (SawIt.app), and Linux (SawIt).
+SawIt Studio (Saw it) v2.0 — Cross-Platform PyInstaller Standalone Builder
+1. Compiles the Next.js static frontend (`web/out/`) if not already built.
+2. Packages `sawit.py`, `core/`, and `web/out/` into a standalone desktop executable (`SawIt.exe` / `SawIt.app`).
 Usage:
     python build_exe.py
 """
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
+WEB_DIR = BASE_DIR / "web"
+NEXT_OUT_DIR = WEB_DIR / "out"
+
+
+def ensure_nextjs_build() -> None:
+    if not (NEXT_OUT_DIR / "index.html").exists():
+        print("Building Next.js static frontend (web/out)...")
+        npm_cmd = "npm.cmd" if sys.platform == "win32" else "npm"
+        subprocess.run([npm_cmd, "run", "build"], cwd=str(WEB_DIR), check=True)
 
 
 def build_executable() -> int:
+    ensure_nextjs_build()
     entry_script = BASE_DIR / "sawit.py"
     sep = os.pathsep  # ';' on Windows, ':' on macOS & Linux
     cmd = [
@@ -25,13 +37,9 @@ def build_executable() -> int:
         "--onedir",
         "--windowed",
         "--add-data", f"{BASE_DIR / 'core'}{sep}core",
-        "--add-data", f"{BASE_DIR / 'ui'}{sep}ui",
-        "--add-data", f"{BASE_DIR / 'assets'}{sep}assets",
+        "--add-data", f"{NEXT_OUT_DIR}{sep}web/out",
         "--collect-all", "pillow_heif",
-        "--collect-all", "qtawesome",
-        "--exclude-module", "PySide6.QtWebEngineCore",
-        "--exclude-module", "PySide6.QtWebEngineWidgets",
-        "--exclude-module", "PySide6.Qt3DCore",
+        "--collect-all", "webview",
         "--exclude-module", "onnxruntime",
         str(entry_script),
     ]

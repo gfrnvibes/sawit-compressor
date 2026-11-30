@@ -1,0 +1,92 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-canvas: #0b0c10;
+    --bg-sidebar: #111318;
+    --bg-card: #161920;
+    --bg-card-hover: #1d212b;
+    --border-subtle: #252936;
+  }
+
+  body {
+    background-color: #0b0c10;
+    color: #f4f4f6;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    user-select: none;
+    overflow: hidden;
+  }
+}
+
+/* Modern Slim Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(17, 19, 24, 0.6);
+  border-radius: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: #2b3040;
+  border-radius: 6px;
+  transition: background 0.2s ease;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #10b981;
+}
+
+/* Subtle Ambient Mesh Gradient Background */
+.artcraft-ambient-bg {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(16, 185, 129, 0.08) 0%, transparent 38%),
+    radial-gradient(circle at 88% 14%, rgba(139, 92, 246, 0.07) 0%, transparent 40%),
+    radial-gradient(circle at 50% 92%, rgba(245, 158, 11, 0.05) 0%, transparent 45%),
+    #0b0c10;
+}
+
+.artcraft-ambient-light {
+  background:
+    radial-gradient(circle at 12% 8%, rgba(16, 185, 129, 0.10) 0%, transparent 38%),
+    radial-gradient(circle at 88% 14%, rgba(56, 189, 248, 0.09) 0%, transparent 40%),
+    #f4f6fa;
+}
+
+/* Bento Card Subtle Top-Border Shimmer & Hover Lift */
+.bento-card-glow {
+  position: relative;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.bento-card-glow:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    0 14px 30px -10px rgba(0, 0, 0, 0.55),
+    0 0 22px -4px rgba(16, 185, 129, 0.22);
+}
+
+/* Animated Progress Bar Shimmer */
+@keyframes shimmerSlide {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.progress-gradient-animated {
+  background: linear-gradient(
+    90deg,
+    #059669 0%,
+    #10b981 35%,
+    #34d399 50%,
+    #10b981 65%,
+    #059669 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmerSlide 2.6s linear infinite;
+}
