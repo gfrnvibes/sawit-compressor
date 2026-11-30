@@ -14,8 +14,10 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional
 
+from core.config import get_ffmpeg_bin, get_ffprobe_bin
 from core.logger import get_logger
 
 logger = get_logger()
@@ -88,7 +90,7 @@ def _probe_encoder(encoder_name: str, extra_init_args: Optional[list[str]] = Non
     try:
         init_args = extra_init_args or []
         cmd = [
-            "ffmpeg",
+            get_ffmpeg_bin(),
             "-hide_banner",
             "-loglevel", "error",
             *init_args,
@@ -117,8 +119,10 @@ def detect_hardware(force_refresh: bool = False) -> HardwareCapabilities:
     if _cached_caps is not None and not force_refresh:
         return _cached_caps
 
-    ffmpeg_ok = shutil.which("ffmpeg") is not None
-    ffprobe_ok = shutil.which("ffprobe") is not None
+    ffmpeg_bin = get_ffmpeg_bin()
+    ffprobe_bin = get_ffprobe_bin()
+    ffmpeg_ok = Path(ffmpeg_bin).exists() or shutil.which(ffmpeg_bin) is not None
+    ffprobe_ok = Path(ffprobe_bin).exists() or shutil.which(ffprobe_bin) is not None
 
     if not ffmpeg_ok:
         _cached_caps = HardwareCapabilities(

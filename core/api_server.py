@@ -35,6 +35,8 @@ from core.config import (
     PARTNER_RECOMMENDATIONS,
     ConfigManager,
     format_bytes,
+    get_ffmpeg_bin,
+    get_ffprobe_bin,
     get_support_info,
 )
 from core.database import DatabaseManager
@@ -513,7 +515,7 @@ def preview_file(path: str = Query(...)) -> Dict[str, Any]:
     elif ext in (".mp4", ".mov", ".mkv", ".avi", ".webm", ".wmv", ".flv", ".ts", ".mts", ".m2ts", ".3gp"):
         try:
             probe_cmd = [
-                "ffprobe", "-v", "error", "-select_streams", "v:0",
+                get_ffprobe_bin(), "-v", "error", "-select_streams", "v:0",
                 "-show_entries", "stream=codec_name,width,height:format=duration",
                 "-of", "json", str(fpath),
             ]
@@ -528,7 +530,7 @@ def preview_file(path: str = Query(...)) -> Dict[str, Any]:
 
         try:
             frame_cmd = [
-                "ffmpeg", "-hide_banner", "-loglevel", "error",
+                get_ffmpeg_bin(), "-hide_banner", "-loglevel", "error",
                 "-ss", "00:00:00.500", "-i", str(fpath),
                 "-frames:v", "1", "-vf", "scale='min(960,iw)':-2",
                 "-f", "image2pipe", "-vcodec", "png", "-",

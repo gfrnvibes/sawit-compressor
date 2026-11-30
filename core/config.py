@@ -3,20 +3,59 @@ SawIt (Saw it) — Core Configuration & Monetization / Support Links
 """
 import json
 import os
+import shutil
+import sys
 from pathlib import Path
 from typing import Any, Dict
 
 APP_NAME = "SawIt"
 APP_TITLE = "SawIt — All-in-One Private Media & Document Compressor"
-APP_VERSION = "1.0.0"
+APP_VERSION = "2.0.0"
 APP_AUTHOR = "SawIt Community"
 
-# Base paths
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR
+# Base paths (PyInstaller frozen-safe)
+if getattr(sys, "frozen", False):
+    BASE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    if sys.platform == "win32":
+        DATA_DIR = Path(os.environ.get("APPDATA", Path.home())) / "SawIt"
+    else:
+        DATA_DIR = Path.home() / ".sawit"
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+else:
+    BASE_DIR = Path(__file__).resolve().parent.parent
+    DATA_DIR = BASE_DIR
+
 SETTINGS_FILE = DATA_DIR / "settings.json"
 DB_FILE = DATA_DIR / "sawit_queue.db"
 LOG_FILE = DATA_DIR / "sawit.log"
+
+
+def get_ffmpeg_bin() -> str:
+    """Resolve bundled ffmpeg executable first, then fall back to system PATH."""
+    exe_name = "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
+    candidates = [
+        BASE_DIR / "bin" / exe_name,
+        Path(sys.executable).resolve().parent / "bin" / exe_name,
+        Path(sys.executable).resolve().parent / exe_name,
+    ]
+    for cand in candidates:
+        if cand.exists() and cand.is_file():
+            return str(cand)
+    return shutil.which("ffmpeg") or "ffmpeg"
+
+
+def get_ffprobe_bin() -> str:
+    """Resolve bundled ffprobe executable first, then fall back to system PATH."""
+    exe_name = "ffprobe.exe" if sys.platform == "win32" else "ffprobe"
+    candidates = [
+        BASE_DIR / "bin" / exe_name,
+        Path(sys.executable).resolve().parent / "bin" / exe_name,
+        Path(sys.executable).resolve().parent / exe_name,
+    ]
+    for cand in candidates:
+        if cand.exists() and cand.is_file():
+            return str(cand)
+    return shutil.which("ffprobe") or "ffprobe"
 
 # Supported file categories & extensions (lowercase with leading dot)
 CATEGORY_EXTENSIONS: Dict[str, tuple[str, ...]] = {
@@ -46,24 +85,24 @@ ALL_EXTENSIONS: Dict[str, str] = {
 SUPPORT_LINKS: Dict[str, Dict[str, str]] = {
     "id": {
         "primary_name": "Saweria / Trakteer",
-        "primary_url": "https://saweria.co/sawit",
+        "primary_url": "https://saweria.co/gfrnvibes",
         "secondary_name": "Trakteer.id",
-        "secondary_url": "https://trakteer.id/sawit",
-        "github_url": "https://github.com/sawit-compressor/sawit",
+        "secondary_url": "https://trakteer.id/gupron_nurjalil/gift",
+        "github_url": "https://github.com/gfrnvibes/sawit-compressor.git",
     },
     "ms": {
         "primary_name": "Ko-fi / Saweria",
         "primary_url": "https://ko-fi.com/sawit",
         "secondary_name": "Saweria",
-        "secondary_url": "https://saweria.co/sawit",
-        "github_url": "https://github.com/sawit-compressor/sawit",
+        "secondary_url": "https://saweria.co/gfrnvibes",
+        "github_url": "https://github.com/gfrnvibes/sawit-compressor.git",
     },
     "global": {
         "primary_name": "Ko-fi / Buy Me a Coffee",
         "primary_url": "https://ko-fi.com/sawit",
         "secondary_name": "GitHub Sponsors",
         "secondary_url": "https://github.com/sponsors/sawit",
-        "github_url": "https://github.com/sawit-compressor/sawit",
+        "github_url": "https://github.com/gfrnvibes/sawit-compressor.git",
     },
 }
 
@@ -71,7 +110,7 @@ PARTNER_RECOMMENDATIONS = [
     {
         "title": "NVMe SSD Storage Upgrade",
         "desc": "Speed up batch 4K video & RAW photo processing up to 5x faster.",
-        "url": "https://github.com/sawit-compressor/sawit#recommended-hardware",
+        "url": "https://github.com/gfrnvibes/sawit-compressor.git#recommended-hardware",
     },
     {
         "title": "FFmpeg Full Build (Gyan.dev)",

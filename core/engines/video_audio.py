@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 
+from core.config import get_ffmpeg_bin, get_ffprobe_bin
 from core.hardware import HardwareCapabilities, build_video_encoder_args, detect_hardware
 from core.logger import get_logger
 
@@ -30,7 +31,7 @@ def verify_media_file(file_path: Path) -> bool:
         return False
     try:
         cmd = [
-            "ffprobe",
+            get_ffprobe_bin(),
             "-v", "error",
             "-show_entries", "format=duration,size:stream=codec_type",
             "-of", "json",
@@ -122,7 +123,7 @@ def compress_video(
 
     def _run_ffmpeg(encoder_args: list[str]) -> Tuple[bool, str]:
         cmd = [
-            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            get_ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error",
             "-i", str(input_path),
             *vf_arg,
             *encoder_args,
@@ -195,7 +196,7 @@ def compress_audio_or_gif(
             "[s1][p]paletteuse=dither=bayer:bayer_scale=3"
         )
         cmd = [
-            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            get_ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error",
             "-i", str(input_path),
             "-vf", vf,
             "-loop", "0",
@@ -220,7 +221,7 @@ def compress_audio_or_gif(
             codec_args = ["-b:a", bitrate]
 
         cmd = [
-            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+            get_ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error",
             "-i", str(input_path),
             "-vn",
             *codec_args,

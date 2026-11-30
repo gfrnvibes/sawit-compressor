@@ -24,6 +24,7 @@ try:
 except ImportError:
     import fitz
 
+from core.config import get_ffmpeg_bin
 from core.engines.video_audio import verify_media_file
 from core.hardware import build_video_encoder_args, detect_hardware
 from core.logger import get_logger
@@ -118,7 +119,7 @@ def convert_video_or_audio(
                 "[s1][p]paletteuse=dither=bayer:bayer_scale=3"
             )
             cmd = [
-                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                get_ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error",
                 "-i", str(input_path),
                 "-vf", vf,
                 "-loop", "0",
@@ -141,7 +142,7 @@ def convert_video_or_audio(
                 a_args = ["-b:a", br]
 
             cmd = [
-                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                get_ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error",
                 "-i", str(input_path),
                 "-vn",
                 *a_args,
@@ -175,7 +176,7 @@ def convert_video_or_audio(
 
             movflags = ["-movflags", "+faststart"] if fmt in ("mp4", "mov") else []
             cmd = [
-                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                get_ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error",
                 "-i", str(input_path),
                 "-vf", "scale='trunc(iw/2)*2':'trunc(ih/2)*2'",
                 *v_args,
@@ -199,7 +200,7 @@ def convert_video_or_audio(
         if fmt not in audio_only_formats and fmt not in ("gif", "webm"):
             tmp_out.unlink(missing_ok=True)
             fallback_cmd = [
-                "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                get_ffmpeg_bin(), "-y", "-hide_banner", "-loglevel", "error",
                 "-i", str(input_path),
                 "-vf", "scale='trunc(iw/2)*2':'trunc(ih/2)*2'",
                 "-c:v", "libx264", "-preset", "fast", "-crf", str(video_cq if also_compress else 19),

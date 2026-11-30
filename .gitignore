@@ -3,9 +3,10 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# PyInstaller build artifacts
+# PyInstaller build artifacts & staged binaries
 build/
 dist/
+bin/
 *.spec
 
 # Runtime local databases, logs, settings, and temporary files
