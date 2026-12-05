@@ -52,11 +52,22 @@ class DatabaseManager:
                         status TEXT NOT NULL DEFAULT 'PENDING',
                         message TEXT DEFAULT '',
                         output_path TEXT DEFAULT '',
+                        sort_order INTEGER NOT NULL DEFAULT 0,
                         created_at REAL NOT NULL,
                         updated_at REAL NOT NULL
                     )
                     """
                 )
+                # Safe migration for existing databases lacking sort_order
+                cols = {
+                    r["name"]
+                    for r in conn.execute("PRAGMA table_info(queue)").fetchall()
+                }
+                if "sort_order" not in cols:
+                    conn.execute(
+                        "ALTER TABLE queue ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0"
+                    )
+                    conn.execute("UPDATE queue SET sort_order = id WHERE sort_order = 0")
                 conn.execute(
                     """
                     CREATE TABLE IF NOT EXISTS lifetime_stats (
@@ -138,13 +149,17 @@ class DatabaseManager:
         now = time.time()
         added = 0
         with self._lock, self._connect() as conn:
+            max_row = conn.execute(
+                "SELECT COALESCE(MAX(sort_order), 0) AS m FROM queue"
+            ).fetchone()
+            next_order = int(max_row["m"]) + 1 if max_row else 1
             for item in items:
                 conn.execute(
                     """
                     INSERT INTO queue (
                         file_path, file_name, category, orig_size, new_size,
-                        saved_bytes, status, message, output_path, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, 0, 0, 'PENDING', '', '', ?, ?)
+                        saved_bytes, status, message, output_path, sort_order, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, 0, 0, 'PENDING', '', '', ?, ?, ?)
                     ON CONFLICT(file_path) DO UPDATE SET
                         orig_size = excluded.orig_size,
                         new_size = 0,
@@ -159,25 +174,41 @@ class DatabaseManager:
                         item["file_name"],
                         item["category"],
                         item["orig_size"],
+                        next_order,
                         now,
                         now,
                     ),
                 )
+                next_order += 1
                 added += 1
             conn.commit()
         return added
 
     def get_all_queue_items(self) -> List[Dict[str, Any]]:
         with self._lock, self._connect() as conn:
-            rows = conn.execute("SELECT * FROM queue ORDER BY id ASC").fetchall()
+            rows = conn.execute(
+                "SELECT * FROM queue ORDER BY sort_order ASC, id ASC"
+            ).fetchall()
             return [dict(r) for r in rows]
 
     def get_pending_items(self) -> List[Dict[str, Any]]:
         with self._lock, self._connect() as conn:
             rows = conn.execute(
-                "SELECT * FROM queue WHERE status = 'PENDING' ORDER BY id ASC"
+                "SELECT * FROM queue WHERE status = 'PENDING' ORDER BY sort_order ASC, id ASC"
             ).fetchall()
             return [dict(r) for r in rows]
+
+    def reorder_queue(self, ordered_ids: List[int]) -> None:
+        """Persist custom drag-and-drop queue ordering."""
+        if not ordered_ids:
+            return
+        with self._lock, self._connect() as conn:
+            for idx, item_id in enumerate(ordered_ids, start=1):
+                conn.execute(
+                    "UPDATE queue SET sort_order = ? WHERE id = ?",
+                    (idx, int(item_id)),
+                )
+            conn.commit()
 
     def clear_queue(self) -> None:
         with self._lock, self._connect() as conn:

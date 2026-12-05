@@ -1,8 +1,8 @@
-; SawIt Studio v2.0.0 — Inno Setup 6 Windows Installer Script
-; Produces: dist\SawIt-Setup-v2.0.0.exe
+; SawIt Studio v2.0.1-beta.1 — Inno Setup 6 Windows Installer Script
+; Produces: dist\SawIt-Setup-v2.0.1-beta.1.exe
 
 #define MyAppName "SawIt Studio"
-#define MyAppVersion "2.0.0"
+#define MyAppVersion "2.0.1-beta.1"
 #define MyAppPublisher "SawIt Community"
 #define MyAppURL "https://github.com/gfrnvibes/sawit-compressor"
 #define MyAppExeName "SawIt.exe"

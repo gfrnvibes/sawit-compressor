@@ -12,6 +12,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -28,6 +29,41 @@ from core.config import get_ffmpeg_bin
 from core.engines.video_audio import verify_media_file
 from core.hardware import build_video_encoder_args, detect_hardware
 from core.logger import get_logger
+
+logger = get_logger()
+
+
+def _safe_replace(tmp_path: Path, target_path: Path) -> Path:
+    """
+    Atomically move tmp_path to target_path.
+    Retries briefly for transient Windows AV/indexer locks, and falls back to
+    a numbered filename if target_path is locked open in another application.
+    """
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    last_err: Optional[Exception] = None
+    for _ in range(3):
+        try:
+            os.replace(tmp_path, target_path)
+            return target_path
+        except PermissionError as exc:
+            last_err = exc
+            time.sleep(0.15)
+
+    for idx in range(2, 100):
+        candidate = target_path.with_name(
+            f"{target_path.stem} ({idx}){target_path.suffix}"
+        )
+        if candidate.exists():
+            continue
+        try:
+            os.replace(tmp_path, candidate)
+            return candidate
+        except PermissionError as exc:
+            last_err = exc
+
+    if last_err:
+        raise last_err
+    raise PermissionError(f"Unable to write {target_path}")
 
 logger = get_logger()
 
@@ -300,8 +336,8 @@ def convert_image_format(
             img.save(tmp_out, quality=quality)
 
         if tmp_out.exists() and tmp_out.stat().st_size > 0:
-            os.replace(tmp_out, final_out)
-            return True, str(final_out)
+            actual_out = _safe_replace(tmp_out, final_out)
+            return True, str(actual_out)
         tmp_out.unlink(missing_ok=True)
         return False, "Output image is empty"
     except Exception as exc:
@@ -376,8 +412,8 @@ def images_to_pdf(
         doc.close()
 
         if tmp_out.exists() and tmp_out.stat().st_size > 0:
-            os.replace(tmp_out, final_out)
-            return True, str(final_out)
+            actual_out = _safe_replace(tmp_out, final_out)
+            return True, str(actual_out)
         return False, "Failed to generate PDF from images"
     except Exception as exc:
         if tmp_out.exists():
@@ -436,8 +472,9 @@ def pdf_to_images(
 def merge_pdfs(
     pdf_paths: List[Path],
     output_pdf_path: Path,
+    page_layout: str = "fit_width",  # "fit_width" | "a4_portrait" | "original"
 ) -> Tuple[bool, str]:
-    """Merge multiple PDF files in the exact user-specified order into a single optimized PDF."""
+    """Merge multiple PDF files in the exact user-specified order, optionally normalizing page widths/sizes."""
     if not pdf_paths:
         return False, "No PDF files to merge"
 
@@ -449,15 +486,32 @@ def merge_pdfs(
         total_pages = 0
         for p in pdf_paths:
             with fitz.open(p) as src:
-                merged.insert_pdf(src)
+                if page_layout == "original":
+                    merged.insert_pdf(src)
+                else:
+                    for page_idx in range(src.page_count):
+                        src_rect = src[page_idx].rect
+                        sw = max(1.0, float(src_rect.width))
+                        sh = max(1.0, float(src_rect.height))
+                        if page_layout == "a4_portrait":
+                            new_page = merged.new_page(width=595.0, height=842.0)
+                            margin = 12.0
+                            target_rect = fitz.Rect(margin, margin, 595.0 - margin, 842.0 - margin)
+                            new_page.show_pdf_page(target_rect, src, page_idx, keep_proportion=True)
+                        else:
+                            # fit_width: normalize all pages to A4 width (595 pt) with proportional height
+                            target_w = 595.0
+                            target_h = max(1.0, sh * (target_w / sw))
+                            new_page = merged.new_page(width=target_w, height=target_h)
+                            new_page.show_pdf_page(new_page.rect, src, page_idx, keep_proportion=True)
                 total_pages += src.page_count
 
         merged.save(str(tmp_out), garbage=4, deflate=True)
         merged.close()
 
         if tmp_out.exists() and tmp_out.stat().st_size > 0:
-            os.replace(tmp_out, final_out)
-            return True, f"{final_out} ({total_pages} pages)"
+            actual_out = _safe_replace(tmp_out, final_out)
+            return True, f"{actual_out} ({total_pages} pages)"
         return False, "Merged PDF is empty"
     except Exception as exc:
         if tmp_out.exists():
@@ -568,8 +622,8 @@ def pdf_to_word_docx(
 
         doc_out.save(str(tmp_out))
         if tmp_out.exists() and tmp_out.stat().st_size > 0:
-            os.replace(tmp_out, final_out)
-            return True, str(final_out)
+            actual_out = _safe_replace(tmp_out, final_out)
+            return True, str(actual_out)
         return False, "Failed to generate DOCX"
     except Exception as exc:
         if tmp_out.exists():
@@ -677,8 +731,8 @@ def office_to_pdf(
         pdf_doc.close()
 
         if tmp_out.exists() and tmp_out.stat().st_size > 0:
-            os.replace(tmp_out, final_out)
-            return True, str(final_out)
+            actual_out = _safe_replace(tmp_out, final_out)
+            return True, str(actual_out)
         return False, "Office to PDF conversion produced empty file"
     except Exception as exc:
         if tmp_out.exists():

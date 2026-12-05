@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -54,6 +55,7 @@ from core.hardware import detect_hardware
 from core.i18n import OVERWRITE_KEYWORDS, SUPPORTED_LANGUAGES, TRANSLATIONS, I18nManager
 from core.logger import get_logger, register_log_listener
 from core.profiles import PROFILES, apply_profile_to_settings
+from core.updater import check_for_updates, updater_manager
 from core.worker import BatchSummary, BatchWorker, scan_inputs_to_queue
 
 logger = get_logger()
@@ -80,6 +82,7 @@ class SawItBackendState:
         self.is_paused: bool = False
         self.progress_current: int = 0
         self.progress_total: int = 0
+        self.batch_start_time: Optional[float] = None
         self.last_summary: Optional[Dict[str, Any]] = None
         self.session_saved_bytes: int = 0
         self.session_saved_pct: float = 0.0
@@ -127,6 +130,10 @@ class QueueActionReq(BaseModel):
     ids: Optional[List[int]] = None
 
 
+class QueueReorderReq(BaseModel):
+    ordered_ids: List[int]
+
+
 class BatchStartReq(BaseModel):
     only_ids: Optional[List[int]] = None
     overwrite_keyword: Optional[str] = None
@@ -145,6 +152,7 @@ class ExplorerReq(BaseModel):
 class DialogReq(BaseModel):
     mode: str  # "files" | "folder" | "output_dir"
     enqueue_to_compressor: bool = True
+    allowed_exts: Optional[List[str]] = None
 
 
 class ConverterRunReq(BaseModel):
@@ -154,6 +162,7 @@ class ConverterRunReq(BaseModel):
     also_compress: bool = True
     page_range: str = "all"
     dpi_layout: str = "fit_150"
+    merge_page_layout: str = "fit_width"
     merged_filename: str = "SawIt_Merged_Output.pdf"
 
 
@@ -161,14 +170,76 @@ class ConverterRunReq(BaseModel):
 # NATIVE OS FILE / FOLDER DIALOG HELPER
 # ==============================================================================
 
-def _open_native_dialog(mode: str) -> List[str]:
+# Strict per-target allowed input extensions for Converter Studio (anti-ambiguity)
+_VIDEO_INPUT_EXTS = {
+    ".mp4", ".mov", ".mkv", ".avi", ".webm", ".wmv", ".flv", ".ts", ".mts", ".m2ts", ".3gp",
+}
+_AUDIO_INPUT_EXTS = {".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus"}
+_IMAGE_INPUT_EXTS = {
+    ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".avif", ".bmp", ".tiff", ".tif", ".gif",
+}
+_OFFICE_INPUT_EXTS = {".docx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".odt", ".ods", ".odp"}
+
+STUDIO_TARGET_EXTENSIONS: Dict[str, set[str]] = {
+    # Video & Audio Converter
+    "mp4": _VIDEO_INPUT_EXTS,
+    "mkv": _VIDEO_INPUT_EXTS,
+    "mov": _VIDEO_INPUT_EXTS,
+    "webm": _VIDEO_INPUT_EXTS,
+    "avi": _VIDEO_INPUT_EXTS,
+    "gif": _VIDEO_INPUT_EXTS,
+    "mp3": _VIDEO_INPUT_EXTS | _AUDIO_INPUT_EXTS,
+    "wav": _VIDEO_INPUT_EXTS | _AUDIO_INPUT_EXTS,
+    "flac": _VIDEO_INPUT_EXTS | _AUDIO_INPUT_EXTS,
+    "m4a": _VIDEO_INPUT_EXTS | _AUDIO_INPUT_EXTS,
+    "ogg": _VIDEO_INPUT_EXTS | _AUDIO_INPUT_EXTS,
+    # Image & Icon Converter
+    "webp": _IMAGE_INPUT_EXTS,
+    "jpg": _IMAGE_INPUT_EXTS,
+    "png": _IMAGE_INPUT_EXTS,
+    "avif": _IMAGE_INPUT_EXTS,
+    "tiff": _IMAGE_INPUT_EXTS,
+    "bmp": _IMAGE_INPUT_EXTS,
+    "ico": _IMAGE_INPUT_EXTS,
+    # PDF Toolkit
+    "merge_pdf": {".pdf"},
+    "images_to_single_pdf": _IMAGE_INPUT_EXTS - {".gif"},
+    "images_to_separate_pdfs": _IMAGE_INPUT_EXTS - {".gif"},
+    "pdf_to_jpg": {".pdf"},
+    "pdf_to_png": {".pdf"},
+    "split_extract": {".pdf"},
+    "split_all": {".pdf"},
+    # Office <-> PDF
+    "pdf_to_docx": {".pdf"},
+    "office_to_pdf": _OFFICE_INPUT_EXTS,
+}
+
+
+def _normalize_exts(exts: Optional[List[str]]) -> Optional[set[str]]:
+    if not exts:
+        return None
+    return {
+        e.lower() if e.startswith(".") else f".{e.lower()}"
+        for e in exts
+        if e and e.strip()
+    }
+
+
+def _open_native_dialog(
+    mode: str, allowed_exts: Optional[List[str]] = None
+) -> List[str]:
     """Open native Windows/macOS/Linux file or folder dialog via PyWebView or Tkinter fallback."""
+    norm_exts = _normalize_exts(allowed_exts)
     if state.webview_window is not None:
         try:
             import webview
             if mode == "files":
+                kwargs: Dict[str, Any] = {"allow_multiple": True}
+                if norm_exts:
+                    pat = ";".join(f"*{ext}" for ext in sorted(norm_exts))
+                    kwargs["file_types"] = (f"Supported Files ({pat})", "All Files (*.*)")
                 res = state.webview_window.create_file_dialog(
-                    webview.OPEN_DIALOG, allow_multiple=True
+                    webview.OPEN_DIALOG, **kwargs
                 )
                 return list(res) if res else []
             else:
@@ -188,7 +259,13 @@ def _open_native_dialog(mode: str) -> List[str]:
         root.withdraw()
         root.attributes("-topmost", True)
         if mode == "files":
-            selected = filedialog.askopenfilenames(title=f"{APP_NAME} — Select Files")
+            ftypes = [("All Files", "*.*")]
+            if norm_exts:
+                pat = " ".join(f"*{ext}" for ext in sorted(norm_exts))
+                ftypes = [("Supported Files", pat), ("All Files", "*.*")]
+            selected = filedialog.askopenfilenames(
+                title=f"{APP_NAME} — Select Files", filetypes=ftypes
+            )
             root.destroy()
             return list(selected) if selected else []
         else:
@@ -262,6 +339,22 @@ def get_app_state() -> Dict[str, Any]:
                 if state.progress_total > 0
                 else 0
             ),
+            "eta_seconds": (
+                max(
+                    1,
+                    int(
+                        round(
+                            (state.progress_total - state.progress_current)
+                            / (state.progress_current / max(0.1, time.time() - state.batch_start_time))
+                        )
+                    ),
+                )
+                if state.is_running
+                and state.batch_start_time is not None
+                and state.progress_current > 0
+                and state.progress_total > state.progress_current
+                else None
+            ),
             "session_saved_fmt": format_bytes(state.session_saved_bytes),
             "session_saved_pct": round(state.session_saved_pct, 1),
             "last_summary": state.last_summary,
@@ -291,9 +384,12 @@ def update_settings(req: SettingsUpdateReq) -> Dict[str, Any]:
 
 @app.post("/api/dialog/browse")
 def browse_native_dialog(req: DialogReq) -> Dict[str, Any]:
-    paths = _open_native_dialog("files" if req.mode == "files" else "folder")
+    paths = _open_native_dialog(
+        "files" if req.mode == "files" else "folder",
+        allowed_exts=req.allowed_exts,
+    )
     if not paths:
-        return {"selected": [], "added": 0, "state": get_app_state()}
+        return {"selected": [], "files": [], "added": 0, "skipped_invalid": 0, "state": get_app_state()}
 
     if req.mode == "output_dir":
         state.config.set("custom_output_dir", paths[0])
@@ -304,35 +400,45 @@ def browse_native_dialog(req: DialogReq) -> Dict[str, Any]:
     if req.enqueue_to_compressor:
         added = scan_inputs_to_queue(paths, state.config.data, state.db)
 
+    norm_allowed = _normalize_exts(req.allowed_exts)
+    skipped_invalid = 0
     file_infos = []
+
+    def _maybe_append_file(fp: Path) -> None:
+        nonlocal skipped_invalid
+        if ".sawit_" in fp.name:
+            return
+        ext_dot = fp.suffix.lower()
+        if norm_allowed and ext_dot not in norm_allowed:
+            skipped_invalid += 1
+            return
+        st = fp.stat()
+        file_infos.append(
+            {
+                "path": str(fp),
+                "name": fp.name,
+                "ext": ext_dot.lstrip("."),
+                "size": st.st_size,
+                "size_fmt": format_bytes(st.st_size),
+            }
+        )
+
     for rp in paths:
         p = Path(rp)
         if p.is_file():
-            file_infos.append(
-                {
-                    "path": str(p.resolve()),
-                    "name": p.name,
-                    "ext": p.suffix.lower().lstrip("."),
-                    "size": p.stat().st_size,
-                    "size_fmt": format_bytes(p.stat().st_size),
-                }
-            )
+            _maybe_append_file(p.resolve())
         elif p.is_dir():
             for root, _dirs, fnames in os.walk(p):
                 for fn in sorted(fnames):
-                    fp = (Path(root) / fn).resolve()
-                    if ".sawit_" not in fp.name:
-                        file_infos.append(
-                            {
-                                "path": str(fp),
-                                "name": fp.name,
-                                "ext": fp.suffix.lower().lstrip("."),
-                                "size": fp.stat().st_size,
-                                "size_fmt": format_bytes(fp.stat().st_size),
-                            }
-                        )
+                    _maybe_append_file((Path(root) / fn).resolve())
 
-    return {"selected": paths, "files": file_infos, "added": added, "state": get_app_state()}
+    return {
+        "selected": paths,
+        "files": file_infos,
+        "added": added,
+        "skipped_invalid": skipped_invalid,
+        "state": get_app_state(),
+    }
 
 
 @app.post("/api/queue/add-paths")
@@ -391,6 +497,12 @@ def queue_action(req: QueueActionReq) -> Dict[str, Any]:
     return get_app_state()
 
 
+@app.post("/api/queue/reorder")
+def reorder_queue_items(req: QueueReorderReq) -> Dict[str, Any]:
+    state.db.reorder_queue(req.ordered_ids)
+    return get_app_state()
+
+
 @app.post("/api/batch/start")
 def start_batch_compression(req: BatchStartReq) -> Dict[str, Any]:
     if state.is_running:
@@ -420,6 +532,7 @@ def start_batch_compression(req: BatchStartReq) -> Dict[str, Any]:
     state.is_paused = False
     state.progress_current = 0
     state.progress_total = len(pending)
+    state.batch_start_time = time.time()
     state.last_summary = None
 
     def _on_progress(cur: int, tot: int) -> None:
@@ -429,6 +542,7 @@ def start_batch_compression(req: BatchStartReq) -> Dict[str, Any]:
     def _on_finished(summary: BatchSummary) -> None:
         state.is_running = False
         state.is_paused = False
+        state.batch_start_time = None
         state.session_saved_bytes = summary.total_saved_bytes
         state.session_saved_pct = summary.saved_percent
         state.last_summary = {
@@ -618,33 +732,70 @@ def run_universal_converter(req: ConverterRunReq) -> Dict[str, Any]:
     eco_cpu = bool(state.config.get("eco_cpu_mode", False))
     results: List[Dict[str, Any]] = []
 
+    allowed_set = STUDIO_TARGET_EXTENSIONS.get(req.target_code)
+
     # Multi-file combined PDF operations
     if req.target_code in ("merge_pdf", "images_to_single_pdf"):
-        first_src = Path(req.file_paths[0])
+        valid_srcs: List[Path] = []
+        invalid_inputs: set[str] = set()
+        for p_str in req.file_paths:
+            p = Path(p_str)
+            if not p.exists():
+                invalid_inputs.add(p_str)
+                continue
+            if allowed_set and p.suffix.lower() not in allowed_set:
+                invalid_inputs.add(p_str)
+                continue
+            valid_srcs.append(p)
+
+        if not valid_srcs:
+            for p_str in req.file_paths:
+                results.append(
+                    {
+                        "input": p_str,
+                        "ok": False,
+                        "output": "—",
+                        "message": f"Unsupported file format for {req.target_code}",
+                    }
+                )
+            return {"results": results, "state": get_app_state()}
+
+        first_src = valid_srcs[0]
         out_dir = _resolve_out_dir(first_src)
         m_name = req.merged_filename.strip() or "SawIt_Merged_Output.pdf"
         if not m_name.lower().endswith(".pdf"):
             m_name += ".pdf"
         out_pdf = out_dir / m_name
-        src_list = [Path(p) for p in req.file_paths if Path(p).exists()]
 
         if req.target_code == "merge_pdf":
-            ok, msg = merge_pdfs(src_list, out_pdf)
+            ok, msg = merge_pdfs(valid_srcs, out_pdf, page_layout=req.merge_page_layout)
+            actual_out = msg.rsplit(" (", 1)[0] if ok else "—"
         else:
             layout_map = {"fit_150": "fit", "a4_p_300": "a4_portrait", "a4_l": "a4_landscape"}
             ok, msg = images_to_pdf(
-                src_list, out_pdf, page_layout=layout_map.get(req.dpi_layout, "fit"), quality=photo_q
+                valid_srcs, out_pdf, page_layout=layout_map.get(req.dpi_layout, "fit"), quality=photo_q
             )
+            actual_out = msg if ok else "—"
 
         for p_str in req.file_paths:
-            results.append(
-                {
-                    "input": p_str,
-                    "ok": ok,
-                    "output": str(out_pdf) if ok else "—",
-                    "message": msg,
-                }
-            )
+            if p_str in invalid_inputs:
+                results.append(
+                    {
+                        "input": p_str,
+                        "ok": False,
+                        "output": "—",
+                        "message": f"Unsupported file format for {req.target_code}",
+                    }
+                )
+            else:
+                results.append(
+                    {
+                        "input": p_str,
+                        "ok": ok,
+                        "output": actual_out,
+                        "message": msg,
+                    }
+                )
         return {"results": results, "state": get_app_state()}
 
     # Per-file conversion
@@ -652,6 +803,16 @@ def run_universal_converter(req: ConverterRunReq) -> Dict[str, Any]:
         src = Path(p_str)
         if not src.exists():
             results.append({"input": p_str, "ok": False, "output": "—", "message": "File not found"})
+            continue
+        if allowed_set and src.suffix.lower() not in allowed_set:
+            results.append(
+                {
+                    "input": p_str,
+                    "ok": False,
+                    "output": "—",
+                    "message": f"Unsupported format ({src.suffix.lower() or 'unknown'}) for {req.target_code}",
+                }
+            )
             continue
 
         out_dir = _resolve_out_dir(src)
@@ -709,6 +870,27 @@ def run_universal_converter(req: ConverterRunReq) -> Dict[str, Any]:
         )
 
     return {"results": results, "state": get_app_state()}
+
+
+class UpdateApplyReq(BaseModel):
+    download_url: str
+    asset_name: str = ""
+
+
+@app.get("/api/update/check")
+def api_check_updates() -> Dict[str, Any]:
+    return check_for_updates()
+
+
+@app.get("/api/update/status")
+def api_update_status() -> Dict[str, Any]:
+    return updater_manager.get_status()
+
+
+@app.post("/api/update/apply")
+def api_apply_update(req: UpdateApplyReq) -> Dict[str, Any]:
+    started = updater_manager.start_download_and_apply(req.download_url, req.asset_name)
+    return {"started": started, "status": updater_manager.get_status()}
 
 
 # Mount compiled Next.js static export (`web/out`) if built

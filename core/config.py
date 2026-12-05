@@ -10,7 +10,7 @@ from typing import Any, Dict
 
 APP_NAME = "SawIt"
 APP_TITLE = "SawIt — All-in-One Private Media & Document Compressor"
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.0.1-beta.1"
 APP_AUTHOR = "SawIt Community"
 
 # Base paths (PyInstaller frozen-safe)

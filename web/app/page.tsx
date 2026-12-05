@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowDown,
   ArrowRight,
@@ -12,6 +13,7 @@ import {
   ChevronRight,
   CloudUpload,
   Coffee,
+  Download,
   ExternalLink,
   Eye,
   FilePlus2,
@@ -24,6 +26,7 @@ import {
   Gem,
   Github,
   Globe,
+  GripVertical,
   HardDrive,
   Heart,
   Home,
@@ -87,6 +90,46 @@ const STUDIO_TARGETS: Record<string, { label: string; code: string }[]> = {
   ],
 };
 
+const _VIDEO_EXTS = [".mp4", ".mov", ".mkv", ".avi", ".webm", ".wmv", ".flv", ".ts", ".mts", ".m2ts", ".3gp"];
+const _AUDIO_EXTS = [".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus"];
+const _IMAGE_EXTS = [".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".avif", ".bmp", ".tiff", ".tif", ".gif"];
+const _OFFICE_EXTS = [".docx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".odt", ".ods", ".odp"];
+
+const STUDIO_ALLOWED_EXTS: Record<string, string[]> = {
+  mp4: _VIDEO_EXTS,
+  mkv: _VIDEO_EXTS,
+  mov: _VIDEO_EXTS,
+  webm: _VIDEO_EXTS,
+  avi: _VIDEO_EXTS,
+  gif: _VIDEO_EXTS,
+  mp3: [..._VIDEO_EXTS, ..._AUDIO_EXTS],
+  wav: [..._VIDEO_EXTS, ..._AUDIO_EXTS],
+  flac: [..._VIDEO_EXTS, ..._AUDIO_EXTS],
+  m4a: [..._VIDEO_EXTS, ..._AUDIO_EXTS],
+  ogg: [..._VIDEO_EXTS, ..._AUDIO_EXTS],
+  webp: _IMAGE_EXTS,
+  jpg: _IMAGE_EXTS,
+  png: _IMAGE_EXTS,
+  avif: _IMAGE_EXTS,
+  tiff: _IMAGE_EXTS,
+  bmp: _IMAGE_EXTS,
+  ico: _IMAGE_EXTS,
+  merge_pdf: [".pdf"],
+  images_to_single_pdf: _IMAGE_EXTS.filter((e) => e !== ".gif"),
+  images_to_separate_pdfs: _IMAGE_EXTS.filter((e) => e !== ".gif"),
+  pdf_to_jpg: [".pdf"],
+  pdf_to_png: [".pdf"],
+  split_extract: [".pdf"],
+  split_all: [".pdf"],
+  pdf_to_docx: [".pdf"],
+  office_to_pdf: _OFFICE_EXTS,
+};
+
+const getExtDot = (nameOrPath: string): string => {
+  const idx = nameOrPath.lastIndexOf(".");
+  return idx >= 0 ? nameOrPath.slice(idx).toLowerCase() : "";
+};
+
 type NavPage =
   | "home"
   | "compress"
@@ -106,6 +149,83 @@ interface ConverterItem {
   ok?: boolean;
   output: string;
 }
+
+// Top-level InfoLabel so 900ms state polling never unmounts/flickers hovered tooltips,
+// and Portal + fixed positioning keeps tooltips above the sticky top bar.
+const InfoLabel = React.memo(function InfoLabel({
+  label,
+  tip,
+  isLight = false,
+}: {
+  label: string;
+  tip: string;
+  isLight?: boolean;
+}) {
+  const badgeRef = useRef<HTMLSpanElement | null>(null);
+  const [hoverPos, setHoverPos] = useState<{
+    top: number;
+    left: number;
+    placement: "top" | "bottom";
+  } | null>(null);
+
+  const showTooltip = () => {
+    const el = badgeRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const placement: "top" | "bottom" = rect.top < 170 ? "bottom" : "top";
+    const top = placement === "bottom" ? rect.bottom + 8 : rect.top - 8;
+    const left = Math.min(Math.max(12, rect.left), window.innerWidth - 304);
+    setHoverPos({ top, left, placement });
+  };
+
+  return (
+    <div
+      className={`flex items-center gap-1.5 text-sm font-medium ${
+        isLight ? "text-slate-700" : "text-zinc-200"
+      }`}
+    >
+      <span>{label}</span>
+      {tip && (
+        <div
+          className="relative inline-flex items-center"
+          onMouseEnter={showTooltip}
+          onMouseLeave={() => setHoverPos(null)}
+        >
+          <span
+            ref={badgeRef}
+            className={`w-4 h-4 rounded-full border text-[11px] font-bold inline-flex items-center justify-center cursor-help transition-colors ${
+              isLight
+                ? "bg-emerald-100 border-emerald-400 text-emerald-800 hover:bg-emerald-600 hover:text-white"
+                : "bg-emerald-500/15 border-emerald-500/40 text-emerald-400 hover:bg-emerald-500 hover:text-zinc-950"
+            }`}
+          >
+            ?
+          </span>
+          {hoverPos &&
+            typeof document !== "undefined" &&
+            createPortal(
+              <div
+                style={{
+                  top: hoverPos.top,
+                  left: hoverPos.left,
+                  transform:
+                    hoverPos.placement === "top" ? "translateY(-100%)" : "none",
+                }}
+                className={`pointer-events-none fixed z-[9999] w-72 p-3 rounded-xl border text-xs leading-relaxed shadow-2xl whitespace-pre-line ${
+                  isLight
+                    ? "bg-slate-900 text-slate-100 border-slate-700"
+                    : "bg-zinc-900/95 backdrop-blur-md border-emerald-500/40 text-zinc-200"
+                }`}
+              >
+                {tip}
+              </div>,
+              document.body
+            )}
+        </div>
+      )}
+    </div>
+  );
+});
 
 export default function SawItStudioApp() {
   const [appState, setAppState] = useState<any>(null);
@@ -147,10 +267,37 @@ export default function SawItStudioApp() {
   const [studioAlsoCompress, setStudioAlsoCompress] = useState<boolean>(true);
   const [studioPages, setStudioPages] = useState<string>("all");
   const [studioDpiLayout, setStudioDpiLayout] = useState<string>("fit_150");
+  const [studioMergeLayout, setStudioMergeLayout] = useState<string>("fit_width");
   const [studioMergedName, setStudioMergedName] = useState<string>("SawIt_Merged_Output.pdf");
   const [studioFiles, setStudioFiles] = useState<ConverterItem[]>([]);
   const [studioSelectedIdx, setStudioSelectedIdx] = useState<number[]>([]);
   const [studioRunning, setStudioRunning] = useState<boolean>(false);
+
+  // Attach Progress & Menu Validation Notice & Row Drag-Reorder State
+  const [attachProgress, setAttachProgress] = useState<{
+    active: boolean;
+    label: string;
+    processed: number;
+    total: number;
+    pct: number;
+  } | null>(null);
+  const [studioNotice, setStudioNotice] = useState<string | null>(null);
+  const [dragRow, setDragRow] = useState<{
+    scope: "compress" | "studio";
+    index: number;
+  } | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+
+  // Auto-Updater State
+  const [updateInfo, setUpdateInfo] = useState<any>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState<boolean>(false);
+  const [updateProgress, setUpdateProgress] = useState<{
+    state: string;
+    progress_pct: number;
+    downloaded_fmt: string;
+    total_fmt: string;
+    message: string;
+  } | null>(null);
 
   const apiBase =
     typeof window !== "undefined" && window.location.port === "3000"
@@ -173,6 +320,63 @@ export default function SawItStudioApp() {
     fetchState();
     const timer = setInterval(fetchState, 900);
     return () => clearInterval(timer);
+  }, []);
+
+  const checkForUpdates = async (silent: boolean = false) => {
+    if (!silent) setCheckingUpdate(true);
+    try {
+      const res = await fetch(`${apiBase}/api/update/check`);
+      if (res.ok) {
+        const data = await res.json();
+        setUpdateInfo(data);
+      }
+    } catch {
+      if (!silent) {
+        setUpdateInfo({
+          ok: false,
+          error: "Gagal terhubung ke GitHub Releases.",
+        });
+      }
+    } finally {
+      if (!silent) setCheckingUpdate(false);
+    }
+  };
+
+  const applyAutoUpdate = async () => {
+    if (!updateInfo?.download_url) return;
+    try {
+      const res = await fetch(`${apiBase}/api/update/apply`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          download_url: updateInfo.download_url,
+          asset_name: updateInfo.asset_name || "",
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setUpdateProgress(data.status);
+        const poll = setInterval(async () => {
+          try {
+            const stRes = await fetch(`${apiBase}/api/update/status`);
+            if (stRes.ok) {
+              const st = await stRes.json();
+              setUpdateProgress(st);
+              if (st.state === "error" || st.state === "idle") {
+                clearInterval(poll);
+              }
+            }
+          } catch {
+            // App may be restarting during silent install
+            clearInterval(poll);
+          }
+        }, 500);
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    checkForUpdates(true);
   }, []);
 
   useEffect(() => {
@@ -245,20 +449,51 @@ export default function SawItStudioApp() {
     } catch {}
   };
 
+  const filterStudioFilesForTarget = (targetCode: string) => {
+    const allowed = STUDIO_ALLOWED_EXTS[targetCode];
+    if (!allowed) return;
+    setStudioFiles((prev) => {
+      if (prev.length === 0) return prev;
+      const kept = prev.filter((f) =>
+        allowed.includes(getExtDot(f.path || f.name))
+      );
+      const removedCount = prev.length - kept.length;
+      if (removedCount > 0) {
+        setStudioNotice(
+          `${removedCount} file yang tidak kompatibel otomatis dibersihkan (Format diterima: ${allowed.join(", ")})`
+        );
+        setStudioSelectedIdx([]);
+      }
+      return kept;
+    });
+  };
+
+  const handleStudioTargetChange = (newTarget: string) => {
+    setStudioTarget(newTarget);
+    setStudioNotice(null);
+    filterStudioFilesForTarget(newTarget);
+  };
+
   const navigateToStudio = (nav: NavPage, subTarget?: string) => {
     setActiveNav(nav);
+    setStudioNotice(null);
+    let nextTarget = subTarget;
     if (nav === "conv_video") {
       setStudioMode("video_audio");
-      setStudioTarget(subTarget || "mp4");
+      nextTarget = subTarget || "mp4";
     } else if (nav === "conv_image") {
       setStudioMode("image_icon");
-      setStudioTarget(subTarget || "webp");
+      nextTarget = subTarget || "webp";
     } else if (nav === "conv_pdf") {
       setStudioMode("pdf_toolkit");
-      setStudioTarget(subTarget || "merge_pdf");
+      nextTarget = subTarget || "merge_pdf";
     } else if (nav === "conv_office") {
       setStudioMode("office_pdf");
-      setStudioTarget(subTarget || "pdf_to_docx");
+      nextTarget = subTarget || "pdf_to_docx";
+    }
+    if (nextTarget) {
+      setStudioTarget(nextTarget);
+      filterStudioFilesForTarget(nextTarget);
     }
   };
 
@@ -266,6 +501,20 @@ export default function SawItStudioApp() {
     mode: "files" | "folder" | "output_dir",
     forConverter: boolean = false
   ) => {
+    const allowed = forConverter ? STUDIO_ALLOWED_EXTS[studioTarget] : undefined;
+    const showProgress = mode !== "output_dir";
+    if (showProgress) {
+      setAttachProgress({
+        active: true,
+        label:
+          mode === "folder"
+            ? "Memindai folder & menambahkan file..."
+            : "Memilih & menambahkan file...",
+        processed: 0,
+        total: 0,
+        pct: 35,
+      });
+    }
     try {
       const res = await fetch(`${apiBase}/api/dialog/browse`, {
         method: "POST",
@@ -273,30 +522,48 @@ export default function SawItStudioApp() {
         body: JSON.stringify({
           mode,
           enqueue_to_compressor: !forConverter && mode !== "output_dir",
+          allowed_exts: allowed || null,
         }),
       });
       if (res.ok) {
         const data = await res.json();
         setAppState(data.state);
-        if (forConverter && data.files?.length > 0) {
-          addFilesToConverterState(data.files);
+        if (forConverter) {
+          if (data.files?.length > 0) {
+            addFilesToConverterState(data.files);
+          }
+          if ((data.skipped_invalid || 0) > 0) {
+            setStudioNotice(
+              `${data.skipped_invalid} file diabaikan karena format tidak didukung. Format diterima: ${(allowed || []).join(", ")}`
+            );
+          }
         } else if (!forConverter && mode !== "output_dir" && data.added > 0) {
           setActiveNav("compress");
         }
       }
-    } catch {}
+    } catch {
+    } finally {
+      if (showProgress) setAttachProgress(null);
+    }
   };
 
   const addFilesToConverterState = (newFiles: any[]) => {
+    const allowed = STUDIO_ALLOWED_EXTS[studioTarget];
+    let rejected = 0;
     setStudioFiles((prev) => {
       const existing = new Set(prev.map((x) => x.path));
       const next = [...prev];
       for (const f of newFiles) {
+        const extDot = getExtDot(f.path || f.name);
+        if (allowed && !allowed.includes(extDot)) {
+          rejected += 1;
+          continue;
+        }
         if (!existing.has(f.path)) {
           next.push({
             path: f.path,
             name: f.name,
-            ext: f.ext || "",
+            ext: f.ext || extDot.replace(".", ""),
             size_fmt: f.size_fmt || "",
             status: t("conv_status_ready"),
             output: "—",
@@ -306,7 +573,43 @@ export default function SawItStudioApp() {
       }
       return next;
     });
+    if (rejected > 0 && allowed) {
+      setStudioNotice(
+        `${rejected} file ditolak karena format tidak cocok. Format diterima: ${allowed.join(", ")}`
+      );
+    }
   };
+
+  const uploadChunkWithProgress = (
+    chunk: File[],
+    enqueueToCompressor: boolean,
+    onChunkProgress: (loadedRatio: number) => void
+  ): Promise<any> =>
+    new Promise((resolve, reject) => {
+      const formData = new FormData();
+      formData.append("enqueue_to_compressor", String(enqueueToCompressor));
+      chunk.forEach((f) => formData.append("files", f));
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${apiBase}/api/upload-stage`);
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && ev.total > 0) {
+          onChunkProgress(ev.loaded / ev.total);
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            resolve(JSON.parse(xhr.responseText));
+          } catch (err) {
+            reject(err);
+          }
+        } else {
+          reject(new Error(`Upload failed (${xhr.status})`));
+        }
+      };
+      xhr.onerror = () => reject(new Error("Upload network error"));
+      xhr.send(formData);
+    });
 
   const handleDropFiles = async (
     e: React.DragEvent<HTMLDivElement>,
@@ -319,25 +622,112 @@ export default function SawItStudioApp() {
     const droppedFiles = Array.from(e.dataTransfer.files || []);
     if (droppedFiles.length === 0) return;
 
-    const formData = new FormData();
-    formData.append("enqueue_to_compressor", String(!forConverter));
-    droppedFiles.forEach((f) => formData.append("files", f));
+    const allowed = forConverter ? STUDIO_ALLOWED_EXTS[studioTarget] : undefined;
+    const validFiles = allowed
+      ? droppedFiles.filter((f) => allowed.includes(getExtDot(f.name)))
+      : droppedFiles;
+    const rejectedCount = droppedFiles.length - validFiles.length;
+
+    if (rejectedCount > 0 && allowed) {
+      setStudioNotice(
+        `${rejectedCount} file ditolak karena format tidak didukung di menu ini. Format diterima: ${allowed.join(", ")}`
+      );
+    } else if (forConverter) {
+      setStudioNotice(null);
+    }
+
+    if (validFiles.length === 0) return;
+
+    const CHUNK_SIZE = 10;
+    const total = validFiles.length;
+    setAttachProgress({
+      active: true,
+      label: `Menambahkan ${total} file...`,
+      processed: 0,
+      total,
+      pct: 0,
+    });
 
     try {
-      const res = await fetch(`${apiBase}/api/upload-stage`, {
+      let lastState: any = null;
+      let totalAdded = 0;
+      const collectedFiles: any[] = [];
+
+      for (let start = 0; start < total; start += CHUNK_SIZE) {
+        const chunk = validFiles.slice(start, start + CHUNK_SIZE);
+        const data = await uploadChunkWithProgress(
+          chunk,
+          !forConverter,
+          (ratio) => {
+            const doneApprox = Math.min(
+              total,
+              Math.round(start + chunk.length * ratio)
+            );
+            const pct = Math.min(99, Math.round((doneApprox / total) * 100));
+            setAttachProgress({
+              active: true,
+              label: `Memuat file ke antrean (${doneApprox}/${total})...`,
+              processed: doneApprox,
+              total,
+              pct,
+            });
+          }
+        );
+        if (data?.state) lastState = data.state;
+        if (data?.added) totalAdded += data.added;
+        if (data?.files?.length) collectedFiles.push(...data.files);
+
+        const doneSoFar = Math.min(total, start + chunk.length);
+        setAttachProgress({
+          active: true,
+          label: `Memuat file ke antrean (${doneSoFar}/${total})...`,
+          processed: doneSoFar,
+          total,
+          pct: Math.round((doneSoFar / total) * 100),
+        });
+      }
+
+      if (lastState) setAppState(lastState);
+      if (forConverter && collectedFiles.length > 0) {
+        addFilesToConverterState(collectedFiles);
+      } else if (!forConverter && totalAdded > 0) {
+        setActiveNav("compress");
+      }
+    } catch {
+    } finally {
+      setAttachProgress(null);
+    }
+  };
+
+  const reorderCompressQueue = async (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+    const current = [...(appState?.queue || [])];
+    if (fromIdx >= current.length || toIdx >= current.length) return;
+    const [moved] = current.splice(fromIdx, 1);
+    current.splice(toIdx, 0, moved);
+    setAppState((prev: any) => (prev ? { ...prev, queue: current } : prev));
+    try {
+      const res = await fetch(`${apiBase}/api/queue/reorder`, {
         method: "POST",
-        body: formData,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ordered_ids: current.map((q) => q.id) }),
       });
       if (res.ok) {
-        const data = await res.json();
-        setAppState(data.state);
-        if (forConverter && data.files?.length > 0) {
-          addFilesToConverterState(data.files);
-        } else if (!forConverter && data.added > 0) {
-          setActiveNav("compress");
-        }
+        setAppState(await res.json());
       }
     } catch {}
+  };
+
+  const reorderStudioFiles = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+    setStudioFiles((prev) => {
+      if (fromIdx >= prev.length || toIdx >= prev.length) return prev;
+      const copy = [...prev];
+      const [moved] = copy.splice(fromIdx, 1);
+      copy.splice(toIdx, 0, moved);
+      return copy;
+    });
+    setStudioSelectedIdx([toIdx]);
   };
 
   const performQueueAction = async (
@@ -489,6 +879,7 @@ export default function SawItStudioApp() {
           also_compress: studioAlsoCompress,
           page_range: studioPages,
           dpi_layout: studioDpiLayout,
+          merge_page_layout: studioMergeLayout,
           merged_filename: studioMergedName,
         }),
       });
@@ -568,39 +959,6 @@ export default function SawItStudioApp() {
     return <Music className="w-4 h-4 text-emerald-500 shrink-0" />;
   };
 
-  // InfoLabel with (?) Tooltip Popover
-  const InfoLabel = ({ label, tip }: { label: string; tip: string }) => (
-    <div
-      className={`flex items-center gap-1.5 text-sm font-medium ${
-        isLight ? "text-slate-700" : "text-zinc-200"
-      }`}
-    >
-      <span>{label}</span>
-      {tip && (
-        <div className="relative group inline-flex items-center">
-          <span
-            className={`w-4 h-4 rounded-full border text-[11px] font-bold inline-flex items-center justify-center cursor-help transition-colors ${
-              isLight
-                ? "bg-emerald-100 border-emerald-400 text-emerald-800 group-hover:bg-emerald-600 group-hover:text-white"
-                : "bg-emerald-500/15 border-emerald-500/40 text-emerald-400 group-hover:bg-emerald-500 group-hover:text-zinc-950"
-            }`}
-          >
-            ?
-          </span>
-          <div
-            className={`pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute left-6 bottom-full mb-1.5 z-50 w-72 p-3 rounded-xl border text-xs leading-relaxed shadow-2xl whitespace-pre-line ${
-              isLight
-                ? "bg-slate-900 text-slate-100 border-slate-700"
-                : "bg-zinc-900/95 backdrop-blur-md border-emerald-500/40 text-zinc-200"
-            }`}
-          >
-            {tip}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-
   return (
     <div
       className={`h-screen w-screen flex overflow-hidden transition-colors duration-300 ${
@@ -644,11 +1002,11 @@ export default function SawItStudioApp() {
             <span
               className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
                 isLight
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                  : "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                  ? "bg-amber-50 text-amber-700 border-amber-300"
+                  : "bg-amber-500/15 text-amber-300 border-amber-500/35"
               }`}
             >
-              v2.0
+              v2.0.1-beta
             </span>
           </div>
 
@@ -846,7 +1204,7 @@ export default function SawItStudioApp() {
               <span className="truncate max-w-[270px]">{hwBadge}</span>
             </div>
 
-            {/* About Button */}
+            {/* About & Check Update Button */}
             <button
               onClick={() => setAboutModalOpen(true)}
               className={`px-3.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
@@ -857,6 +1215,11 @@ export default function SawItStudioApp() {
             >
               <Gem className="w-4 h-4 text-amber-500" />
               <span>{t("btn_about_support")}</span>
+              {updateInfo?.update_available && (
+                <span className="ml-1 px-1.5 py-0.5 rounded bg-emerald-500 text-zinc-950 text-[10px] font-extrabold animate-pulse">
+                  UPDATE
+                </span>
+              )}
             </button>
 
             {/* Theme Toggle */}
@@ -909,6 +1272,56 @@ export default function SawItStudioApp() {
             WORKSPACE CONTENT AREA
            ==================================================================== */}
         <main className="flex-1 overflow-y-auto p-6">
+          {/* Global File Attach / Upload Progress Banner */}
+          {attachProgress?.active && (
+            <div
+              className={`mb-4 p-3.5 rounded-xl border flex flex-col gap-2 shadow-sm ${
+                isLight
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                  : "bg-emerald-500/10 border-emerald-500/35 text-emerald-200"
+              }`}
+            >
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span className="flex items-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-500 shrink-0" />
+                  <span>{attachProgress.label}</span>
+                </span>
+                <span>{attachProgress.pct}%</span>
+              </div>
+              <div
+                className={`h-2 w-full rounded-full overflow-hidden ${
+                  isLight ? "bg-emerald-200/80" : "bg-zinc-800"
+                }`}
+              >
+                <div
+                  className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-200"
+                  style={{ width: `${attachProgress.pct}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Global Menu Validation / Incompatible File Notice */}
+          {studioNotice && (
+            <div
+              className={`mb-4 px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 text-xs font-semibold ${
+                isLight
+                  ? "bg-amber-50 border-amber-300 text-amber-900"
+                  : "bg-amber-500/15 border-amber-500/35 text-amber-200"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <TriangleAlert className="w-4 h-4 text-amber-500 shrink-0" />
+                <span>{studioNotice}</span>
+              </div>
+              <button
+                onClick={() => setStudioNotice(null)}
+                className="p-1 rounded hover:bg-black/10 cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
           {/* ----------------------------------------------------------------
               PAGE 0: ARTCRAFT BENTO HOME DASHBOARD
              ---------------------------------------------------------------- */}
@@ -1021,18 +1434,17 @@ export default function SawItStudioApp() {
              ---------------------------------------------------------------- */}
           {activeNav === "compress" && (
             <div className="h-full flex flex-col gap-4">
-              {/* Top Control Card (2 Tidy Rows) */}
+              {/* Top Control Card (Symmetric Stacked-Label Grid) */}
               <div className={`p-4 rounded-xl border space-y-3.5 ${cardCls}`}>
-                {/* Row 1: Profile | Output Location | Custom Folder | Skip Compressed */}
-                <div className="flex flex-wrap items-center gap-3.5">
-                  <div className="flex items-center gap-2">
-                    <span className={`text-sm font-semibold ${labelMutedCls}`}>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 items-end">
+                  <div className="flex flex-col gap-1.5">
+                    <span className={`text-xs font-semibold tracking-wide ${labelMutedCls}`}>
                       {t("lbl_profile")}
                     </span>
                     <select
                       value={settings.active_profile || "default_public"}
                       onChange={(e) => updateSetting({}, e.target.value)}
-                      className={`px-3 py-1.5 rounded-lg border text-sm font-medium focus:outline-none ${inputCls}`}
+                      className={`w-full h-10 px-3 rounded-lg border text-sm font-medium focus:outline-none ${inputCls}`}
                     >
                       <option value="default_public" className={optionCls}>{t("profile_default_public")}</option>
                       <option value="high_quality" className={optionCls}>{t("profile_high_quality")}</option>
@@ -1042,8 +1454,8 @@ export default function SawItStudioApp() {
                     </select>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <span className={`text-sm font-semibold ${labelMutedCls}`}>
+                  <div className="flex flex-col gap-1.5">
+                    <span className={`text-xs font-semibold tracking-wide ${labelMutedCls}`}>
                       {t("lbl_output_mode")}
                     </span>
                     <select
@@ -1055,7 +1467,7 @@ export default function SawItStudioApp() {
                           triggerNativeBrowse("output_dir");
                         }
                       }}
-                      className={`px-3 py-1.5 rounded-lg border text-sm font-semibold focus:outline-none transition-colors ${
+                      className={`w-full h-10 px-3 rounded-lg border text-sm font-semibold focus:outline-none transition-colors ${
                         settings.output_mode === "overwrite"
                           ? "bg-rose-500/15 border-rose-500 text-rose-600 dark:text-rose-300"
                           : inputCls
@@ -1068,46 +1480,62 @@ export default function SawItStudioApp() {
                   </div>
 
                   {settings.output_mode === "custom_folder" && (
-                    <div className="flex items-center gap-2 flex-1 min-w-[240px]">
-                      <input
-                        type="text"
-                        readOnly
-                        value={settings.custom_output_dir || ""}
-                        placeholder={t("placeholder_out_dir")}
-                        className={`flex-1 px-3 py-1.5 rounded-lg border text-sm ${inputCls}`}
-                      />
-                      <button
-                        onClick={() => triggerNativeBrowse("output_dir")}
-                        className="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-600 dark:text-sky-300 text-sm font-semibold flex items-center gap-1.5"
-                      >
-                        <FolderPlus className="w-4 h-4" />
-                        <span>{t("btn_browse_out")}</span>
-                      </button>
-                      {settings.custom_output_dir && (
+                    <div className="flex flex-col gap-1.5 md:col-span-2 xl:col-span-1">
+                      <span className={`text-xs font-semibold tracking-wide ${labelMutedCls}`}>
+                        {t("placeholder_out_dir")}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          readOnly
+                          value={settings.custom_output_dir || ""}
+                          placeholder={t("placeholder_out_dir")}
+                          className={`flex-1 min-w-0 h-10 px-3 rounded-lg border text-sm ${inputCls}`}
+                        />
                         <button
-                          onClick={() =>
-                            openInExplorer(settings.custom_output_dir, false)
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-600 dark:text-emerald-300 text-sm font-semibold flex items-center gap-1.5"
+                          onClick={() => triggerNativeBrowse("output_dir")}
+                          className="h-10 px-3 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-600 dark:text-sky-300 text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                         >
-                          <ExternalLink className="w-4 h-4" />
-                          <span>{t("btn_open_out")}</span>
+                          <FolderPlus className="w-4 h-4 shrink-0" />
+                          <span>{t("btn_browse_out")}</span>
                         </button>
-                      )}
+                        {settings.custom_output_dir && (
+                          <button
+                            onClick={() =>
+                              openInExplorer(settings.custom_output_dir, false)
+                            }
+                            className="h-10 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-600 dark:text-emerald-300 text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <ExternalLink className="w-4 h-4 shrink-0" />
+                            <span>{t("btn_open_out")}</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
 
-                  <label className={`ml-auto flex items-center gap-2 text-sm font-medium cursor-pointer ${labelMutedCls}`}>
-                    <input
-                      type="checkbox"
-                      checked={settings.skip_already_compressed ?? true}
-                      onChange={(e) =>
-                        updateSetting({ skip_already_compressed: e.target.checked })
-                      }
-                      className="w-4 h-4 rounded accent-emerald-500 cursor-pointer"
-                    />
-                    <span>{t("chk_skip_compressed")}</span>
-                  </label>
+                  <div
+                    className={`flex flex-col gap-1.5 ${
+                      settings.output_mode !== "custom_folder" ? "xl:col-span-2" : ""
+                    }`}
+                  >
+                    <span className={`text-xs font-semibold tracking-wide opacity-0 select-none hidden md:block`}>
+                      Opsi
+                    </span>
+                    <label
+                      className={`h-10 px-3 rounded-lg border flex items-center gap-2.5 text-sm font-medium cursor-pointer whitespace-nowrap ${inputCls}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={settings.skip_already_compressed ?? true}
+                        onChange={(e) =>
+                          updateSetting({ skip_already_compressed: e.target.checked })
+                        }
+                        className="w-4 h-4 rounded accent-emerald-500 cursor-pointer shrink-0"
+                      />
+                      <span className="truncate">{t("chk_skip_compressed")}</span>
+                    </label>
+                  </div>
                 </div>
 
                 <div className={`border-t ${dividerCls}`} />
@@ -1171,16 +1599,16 @@ export default function SawItStudioApp() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => triggerNativeBrowse("files", false)}
-                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${secBtnCls}`}
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 transition-all cursor-pointer ${secBtnCls}`}
                   >
-                    <FilePlus2 className="w-4 h-4 text-emerald-500" />
+                    <FilePlus2 className="w-4 h-4 text-emerald-500 shrink-0" />
                     <span>{t("btn_add_files")}</span>
                   </button>
                   <button
                     onClick={() => triggerNativeBrowse("folder", false)}
-                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${secBtnCls}`}
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 transition-all cursor-pointer ${secBtnCls}`}
                   >
-                    <FolderPlus className="w-4 h-4 text-amber-500" />
+                    <FolderPlus className="w-4 h-4 text-amber-500 shrink-0" />
                     <span>{t("btn_add_folder")}</span>
                   </button>
                   <button
@@ -1188,22 +1616,22 @@ export default function SawItStudioApp() {
                     onClick={() =>
                       performQueueAction("remove_selected", selectedIds)
                     }
-                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 transition-all disabled:opacity-40 cursor-pointer ${secBtnCls}`}
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 transition-all disabled:opacity-40 cursor-pointer ${secBtnCls}`}
                   >
-                    <UserMinus className="w-4 h-4 text-rose-500" />
+                    <UserMinus className="w-4 h-4 text-rose-500 shrink-0" />
                     <span>{t("btn_remove_selected")}</span>
                   </button>
                   <button
                     disabled={queue.length === 0}
                     onClick={() => performQueueAction("clear_all")}
-                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 transition-all disabled:opacity-40 cursor-pointer ${secBtnCls}`}
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 transition-all disabled:opacity-40 cursor-pointer ${secBtnCls}`}
                   >
-                    <Trash2 className="w-4 h-4 text-rose-500" />
+                    <Trash2 className="w-4 h-4 text-rose-500 shrink-0" />
                     <span>{t("btn_clear_queue")}</span>
                   </button>
 
                   {queue.length > 0 && (
-                    <span className="pl-2 text-sm font-bold text-emerald-500">
+                    <span className="pl-2 text-sm font-bold text-emerald-500 whitespace-nowrap">
                       {t("lbl_selected_count", {
                         selected: selectedIds.length,
                         total: queue.length,
@@ -1212,13 +1640,13 @@ export default function SawItStudioApp() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     disabled={batchState.is_running || queue.length === 0}
                     onClick={() => requestStartBatch(null)}
-                    className="px-5 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 disabled:opacity-40 text-zinc-950 font-heading font-extrabold text-sm tracking-wide flex items-center gap-2 shadow-lg shadow-emerald-500/20 transition-all hover:scale-[1.01] cursor-pointer"
+                    className="px-5 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 disabled:opacity-40 text-zinc-950 font-heading font-extrabold text-sm tracking-wide flex items-center gap-2 whitespace-nowrap shrink-0 shadow-lg shadow-emerald-500/20 transition-all hover:scale-[1.01] cursor-pointer"
                   >
-                    <Bolt className="w-4 h-4 fill-zinc-950" />
+                    <Bolt className="w-4 h-4 fill-zinc-950 shrink-0" />
                     <span>{t("btn_start")}</span>
                   </button>
                   <button
@@ -1226,16 +1654,16 @@ export default function SawItStudioApp() {
                     onClick={() =>
                       controlBatch(batchState.is_paused ? "resume" : "pause")
                     }
-                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 disabled:opacity-40 ${secBtnCls}`}
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 ${secBtnCls}`}
                   >
                     {batchState.is_paused ? (
                       <>
-                        <Play className="w-4 h-4 text-emerald-500" />
+                        <Play className="w-4 h-4 text-emerald-500 shrink-0" />
                         <span>{t("btn_resume")}</span>
                       </>
                     ) : (
                       <>
-                        <Pause className="w-4 h-4 text-amber-500" />
+                        <Pause className="w-4 h-4 text-amber-500 shrink-0" />
                         <span>{t("btn_pause")}</span>
                       </>
                     )}
@@ -1243,9 +1671,9 @@ export default function SawItStudioApp() {
                   <button
                     disabled={!batchState.is_running}
                     onClick={() => controlBatch("cancel")}
-                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 disabled:opacity-40 ${secBtnCls}`}
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 ${secBtnCls}`}
                   >
-                    <Square className="w-4 h-4 text-rose-500" />
+                    <Square className="w-4 h-4 text-rose-500 shrink-0" />
                     <span>{t("btn_cancel")}</span>
                   </button>
                 </div>
@@ -1315,10 +1743,15 @@ export default function SawItStudioApp() {
                     <span className="text-sm font-bold">{t("drop_title")}</span>
                   </div>
 
-                  {/* Queue Table with Header Checkbox & Per-Row Checkboxes */}
+                  {/* Queue Table with Drag Handle, Header Checkbox & Per-Row Checkboxes */}
                   <div
                     onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => handleDropFiles(e, false)}
+                    onDrop={(e) => {
+                      if (dragRow?.scope === "compress") return;
+                      if (e.dataTransfer.files?.length > 0) {
+                        handleDropFiles(e, false);
+                      }
+                    }}
                     className={`flex-1 overflow-auto rounded-xl border ${
                       isLight
                         ? "bg-white border-slate-200 shadow-xs"
@@ -1334,6 +1767,9 @@ export default function SawItStudioApp() {
                         }`}
                       >
                         <tr>
+                          <th className="py-3 px-2 w-8 text-center" title="Seret untuk ubah urutan">
+                            <GripVertical className="w-3.5 h-3.5 mx-auto opacity-40" />
+                          </th>
                           <th className="py-3 px-3 w-10 text-center">
                             <input
                               type="checkbox"
@@ -1355,11 +1791,38 @@ export default function SawItStudioApp() {
                           isLight ? "divide-slate-100" : "divide-[#1f2330]"
                         }`}
                       >
-                        {queue.map((item) => {
+                        {queue.map((item, qIdx) => {
                           const isSel = selectedIds.includes(item.id);
+                          const isDropTarget =
+                            dragRow?.scope === "compress" && dragOverIdx === qIdx;
                           return (
                             <tr
                               key={item.id}
+                              draggable={!batchState.is_running}
+                              onDragStart={(e) => {
+                                setDragRow({ scope: "compress", index: qIdx });
+                                e.dataTransfer.effectAllowed = "move";
+                              }}
+                              onDragOver={(e) => {
+                                if (dragRow?.scope === "compress") {
+                                  e.preventDefault();
+                                  setDragOverIdx(qIdx);
+                                }
+                              }}
+                              onDrop={(e) => {
+                                if (dragRow?.scope === "compress") {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  const from = dragRow.index;
+                                  setDragRow(null);
+                                  setDragOverIdx(null);
+                                  reorderCompressQueue(from, qIdx);
+                                }
+                              }}
+                              onDragEnd={() => {
+                                setDragRow(null);
+                                setDragOverIdx(null);
+                              }}
                               onClick={() => toggleRowSelect(item.id)}
                               onDoubleClick={() => openPreviewForItem(item)}
                               onContextMenu={(e) => {
@@ -1375,6 +1838,8 @@ export default function SawItStudioApp() {
                                 });
                               }}
                               className={`cursor-pointer transition-colors ${
+                                isDropTarget ? "border-t-2 border-emerald-500" : ""
+                              } ${
                                 isSel
                                   ? isLight
                                     ? "bg-emerald-500/15 hover:bg-emerald-500/20 font-semibold"
@@ -1384,6 +1849,13 @@ export default function SawItStudioApp() {
                                   : "hover:bg-white/[0.04]"
                               }`}
                             >
+                              <td
+                                className="py-2.5 px-2 text-center cursor-grab active:cursor-grabbing text-slate-400 hover:text-emerald-500"
+                                onClick={(e) => e.stopPropagation()}
+                                title="Seret untuk ubah urutan"
+                              >
+                                <GripVertical className="w-4 h-4 mx-auto" />
+                              </td>
                               <td
                                 className="py-2.5 px-3 text-center"
                                 onClick={(e) => e.stopPropagation()}
@@ -1448,7 +1920,30 @@ export default function SawItStudioApp() {
                       : "text-white drop-shadow"
                   }`}
                 >
-                  {batchState.progress_pct || 0}%
+                  {(() => {
+                    const pct = batchState.progress_pct || 0;
+                    if (!batchState.is_running) return `${pct}%`;
+                    const isIndo =
+                      appState?.language === "id" || appState?.language === "ms";
+                    const eta = batchState.eta_seconds;
+                    if (typeof eta === "number" && eta > 0) {
+                      const h = Math.floor(eta / 3600);
+                      const m = Math.floor((eta % 3600) / 60);
+                      const s = eta % 60;
+                      const etaFmt =
+                        h > 0
+                          ? `${h}${isIndo ? "j" : "h"} ${m}m`
+                          : m > 0
+                          ? `${m}m ${s}${isIndo ? "d" : "s"}`
+                          : `${s}${isIndo ? " dtk" : "s"}`;
+                      return `${pct}%  •  ${
+                        isIndo ? "Estimasi sisa" : "ETA"
+                      } ~${etaFmt}`;
+                    }
+                    return `${pct}%  •  ${
+                      isIndo ? "Menghitung estimasi..." : "Estimating..."
+                    }`;
+                  })()}
                 </span>
               </div>
             </div>
@@ -1462,37 +1957,17 @@ export default function SawItStudioApp() {
             activeNav === "conv_pdf" ||
             activeNav === "conv_office") && (
             <div className="h-full flex flex-col gap-4 animate-fadeIn">
-              {/* Top Converter Config Bar */}
-              <div className={`p-4 rounded-xl border space-y-3 ${cardCls}`}>
-                <div className="flex flex-wrap items-center gap-3.5">
-                  <div className="flex items-center gap-2">
-                    <span className={`text-sm font-semibold ${labelMutedCls}`}>
-                      {t("conv_lbl_tool")}
-                    </span>
-                    <select
-                      value={studioMode}
-                      onChange={(e) => {
-                        const m = e.target.value;
-                        setStudioMode(m);
-                        setStudioTarget(STUDIO_TARGETS[m]?.[0]?.code || "mp4");
-                      }}
-                      className={`px-3 py-1.5 rounded-lg border text-sm font-semibold ${inputCls}`}
-                    >
-                      <option value="video_audio" className={optionCls}>{t("nav_conv_video")}</option>
-                      <option value="image_icon" className={optionCls}>{t("nav_conv_image")}</option>
-                      <option value="pdf_toolkit" className={optionCls}>{t("nav_conv_pdf")}</option>
-                      <option value="office_pdf" className={optionCls}>{t("nav_conv_office")}</option>
-                    </select>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className={`text-sm font-semibold ${labelMutedCls}`}>
+              {/* Top Converter Config Bar (Symmetric Stacked-Label Grid) */}
+              <div className={`p-4 rounded-xl border ${cardCls}`}>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 items-end">
+                  <div className="flex flex-col gap-1.5">
+                    <span className={`text-xs font-semibold tracking-wide ${labelMutedCls}`}>
                       {t("conv_lbl_target")}
                     </span>
                     <select
                       value={studioTarget}
-                      onChange={(e) => setStudioTarget(e.target.value)}
-                      className={`px-3 py-1.5 rounded-lg border text-sm font-bold ${
+                      onChange={(e) => handleStudioTargetChange(e.target.value)}
+                      className={`w-full h-10 px-3 rounded-lg border text-sm font-bold focus:outline-none ${
                         isLight
                           ? "bg-emerald-50 border-emerald-400 text-emerald-900"
                           : "bg-[#1c202b] border-emerald-500/40 text-emerald-300"
@@ -1506,25 +1981,12 @@ export default function SawItStudioApp() {
                     </select>
                   </div>
 
-                  <label className={`ml-auto flex items-center gap-2 text-sm font-medium cursor-pointer ${labelMutedCls}`}>
-                    <input
-                      type="checkbox"
-                      checked={studioAlsoCompress}
-                      onChange={(e) => setStudioAlsoCompress(e.target.checked)}
-                      className="w-4 h-4 rounded accent-emerald-500"
-                    />
-                    <span>{t("conv_chk_also_compress")}</span>
-                  </label>
-                </div>
-
-                {/* Context-sensitive Row for PDF Page Range / DPI / Merged Filename */}
-                {(studioMode === "pdf_toolkit" || studioMode === "office_pdf") && (
-                  <div className={`pt-2.5 border-t flex flex-wrap items-center gap-4 ${dividerCls}`}>
-                    {["pdf_to_jpg", "pdf_to_png", "split_extract", "pdf_to_docx"].includes(
+                  {(studioMode === "pdf_toolkit" || studioMode === "office_pdf") &&
+                    ["pdf_to_jpg", "pdf_to_png", "split_extract", "pdf_to_docx"].includes(
                       studioTarget
                     ) && (
-                      <div className="flex items-center gap-2">
-                        <span className={`text-sm font-semibold ${labelMutedCls}`}>
+                      <div className="flex flex-col gap-1.5">
+                        <span className={`text-xs font-semibold tracking-wide ${labelMutedCls}`}>
                           {t("conv_lbl_pages")}
                         </span>
                         <input
@@ -1532,25 +1994,26 @@ export default function SawItStudioApp() {
                           value={studioPages}
                           onChange={(e) => setStudioPages(e.target.value)}
                           placeholder="all, 1-3, 5"
-                          className={`w-36 px-3 py-1 rounded-lg border text-sm ${inputCls}`}
+                          className={`w-full h-10 px-3 rounded-lg border text-sm ${inputCls}`}
                         />
                       </div>
                     )}
 
-                    {[
+                  {(studioMode === "pdf_toolkit" || studioMode === "office_pdf") &&
+                    [
                       "images_to_single_pdf",
                       "images_to_separate_pdfs",
                       "pdf_to_jpg",
                       "pdf_to_png",
                     ].includes(studioTarget) && (
-                      <div className="flex items-center gap-2">
-                        <span className={`text-sm font-semibold ${labelMutedCls}`}>
+                      <div className="flex flex-col gap-1.5">
+                        <span className={`text-xs font-semibold tracking-wide ${labelMutedCls}`}>
                           {t("conv_lbl_dpi")}
                         </span>
                         <select
                           value={studioDpiLayout}
                           onChange={(e) => setStudioDpiLayout(e.target.value)}
-                          className={`px-3 py-1 rounded-lg border text-sm ${inputCls}`}
+                          className={`w-full h-10 px-3 rounded-lg border text-sm ${inputCls}`}
                         >
                           <option value="fit_150" className={optionCls}>Fit to Image Size / 150 DPI</option>
                           <option value="a4_p_300" className={optionCls}>A4 Portrait / 300 DPI (High)</option>
@@ -1559,21 +2022,61 @@ export default function SawItStudioApp() {
                       </div>
                     )}
 
-                    {["merge_pdf", "images_to_single_pdf"].includes(studioTarget) && (
-                      <div className="flex items-center gap-2">
-                        <span className={`text-sm font-semibold ${labelMutedCls}`}>
+                  {studioMode === "pdf_toolkit" && studioTarget === "merge_pdf" && (
+                    <div className="flex flex-col gap-1.5">
+                      <span className={`text-xs font-semibold tracking-wide ${labelMutedCls}`}>
+                        Ukuran Halaman
+                      </span>
+                      <select
+                        value={studioMergeLayout}
+                        onChange={(e) => setStudioMergeLayout(e.target.value)}
+                        className={`w-full h-10 px-3 rounded-lg border text-sm ${inputCls}`}
+                      >
+                        <option value="fit_width" className={optionCls}>
+                          Samakan Lebar A4 (Rapi & Seragam)
+                        </option>
+                        <option value="a4_portrait" className={optionCls}>
+                          A4 Portrait Penuh (595 × 842 pt)
+                        </option>
+                        <option value="original" className={optionCls}>
+                          Ukuran Asli Tiap File (Original)
+                        </option>
+                      </select>
+                    </div>
+                  )}
+
+                  {studioMode === "pdf_toolkit" &&
+                    ["merge_pdf", "images_to_single_pdf"].includes(studioTarget) && (
+                      <div className="flex flex-col gap-1.5">
+                        <span className={`text-xs font-semibold tracking-wide ${labelMutedCls}`}>
                           {t("conv_out_filename")}
                         </span>
                         <input
                           type="text"
                           value={studioMergedName}
                           onChange={(e) => setStudioMergedName(e.target.value)}
-                          className={`w-60 px-3 py-1 rounded-lg border text-sm ${inputCls}`}
+                          className={`w-full h-10 px-3 rounded-lg border text-sm ${inputCls}`}
                         />
                       </div>
                     )}
+
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-xs font-semibold tracking-wide opacity-0 select-none hidden md:block">
+                      Opsi
+                    </span>
+                    <label
+                      className={`w-full h-10 px-3 rounded-lg border flex items-center gap-2.5 text-sm font-medium cursor-pointer whitespace-nowrap ${inputCls}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={studioAlsoCompress}
+                        onChange={(e) => setStudioAlsoCompress(e.target.checked)}
+                        className="w-4 h-4 rounded accent-emerald-500 shrink-0"
+                      />
+                      <span className="truncate">{t("conv_chk_also_compress")}</span>
+                    </label>
                   </div>
-                )}
+                </div>
               </div>
 
               {/* Converter Toolbar */}
@@ -1581,52 +2084,54 @@ export default function SawItStudioApp() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => triggerNativeBrowse("files", true)}
-                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 cursor-pointer ${secBtnCls}`}
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${secBtnCls}`}
                   >
-                    <FilePlus2 className="w-4 h-4 text-emerald-500" />
+                    <FilePlus2 className="w-4 h-4 text-emerald-500 shrink-0" />
                     <span>{t("btn_add_files")}</span>
                   </button>
                   <button
                     onClick={() => triggerNativeBrowse("folder", true)}
-                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 cursor-pointer ${secBtnCls}`}
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer ${secBtnCls}`}
                   >
-                    <FolderPlus className="w-4 h-4 text-amber-500" />
+                    <FolderPlus className="w-4 h-4 text-amber-500 shrink-0" />
                     <span>{t("btn_add_folder")}</span>
                   </button>
                   <button
                     onClick={() => moveConverterItem(-1)}
-                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 cursor-pointer ${secBtnCls}`}
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${secBtnCls}`}
                   >
-                    <ArrowUp className="w-4 h-4 text-sky-500" />
+                    <ArrowUp className="w-4 h-4 text-sky-500 shrink-0" />
                     <span>{t("conv_btn_up")}</span>
                   </button>
                   <button
                     onClick={() => moveConverterItem(1)}
-                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 cursor-pointer ${secBtnCls}`}
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${secBtnCls}`}
                   >
-                    <ArrowDown className="w-4 h-4 text-sky-500" />
+                    <ArrowDown className="w-4 h-4 text-sky-500 shrink-0" />
                     <span>{t("conv_btn_down")}</span>
                   </button>
                   <button
+                    disabled={studioSelectedIdx.length === 0}
                     onClick={() => {
                       setStudioFiles((prev) =>
                         prev.filter((_, i) => !studioSelectedIdx.includes(i))
                       );
                       setStudioSelectedIdx([]);
                     }}
-                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 cursor-pointer ${secBtnCls}`}
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 cursor-pointer ${secBtnCls}`}
                   >
-                    <UserMinus className="w-4 h-4 text-rose-500" />
+                    <UserMinus className="w-4 h-4 text-rose-500 shrink-0" />
                     <span>{t("btn_remove_selected")}</span>
                   </button>
                   <button
+                    disabled={studioFiles.length === 0}
                     onClick={() => {
                       setStudioFiles([]);
                       setStudioSelectedIdx([]);
                     }}
-                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 cursor-pointer ${secBtnCls}`}
+                    className={`px-3.5 py-2 rounded-lg border text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-40 cursor-pointer ${secBtnCls}`}
                   >
-                    <Trash2 className="w-4 h-4 text-rose-500" />
+                    <Trash2 className="w-4 h-4 text-rose-500 shrink-0" />
                     <span>{t("btn_clear_queue")}</span>
                   </button>
                 </div>
@@ -1634,12 +2139,12 @@ export default function SawItStudioApp() {
                 <button
                   disabled={studioRunning || studioFiles.length === 0}
                   onClick={runConverterBatch}
-                  className="px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 via-indigo-600 to-emerald-500 hover:opacity-95 disabled:opacity-40 text-white font-heading font-extrabold text-sm tracking-wide flex items-center gap-2 shadow-lg shadow-purple-500/20 transition-all cursor-pointer"
+                  className="px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 via-indigo-600 to-emerald-500 hover:opacity-95 disabled:opacity-40 text-white font-heading font-extrabold text-sm tracking-wide flex items-center gap-2 whitespace-nowrap shrink-0 shadow-lg shadow-purple-500/20 transition-all cursor-pointer"
                 >
                   {studioRunning ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
                   ) : (
-                    <Wand2 className="w-4 h-4" />
+                    <Wand2 className="w-4 h-4 shrink-0" />
                   )}
                   <span>{t("conv_btn_run")}</span>
                 </button>
@@ -1667,78 +2172,189 @@ export default function SawItStudioApp() {
                   <h3 className="text-xl font-bold font-heading mb-1.5">
                     {t("drop_title")}
                   </h3>
-                  <p className={`text-sm max-w-lg ${isLight ? "text-slate-600" : "text-zinc-400"}`}>
+                  <p className={`text-sm max-w-lg mb-2 ${isLight ? "text-slate-600" : "text-zinc-400"}`}>
                     {t("drop_subtitle")}
+                  </p>
+                  <p className={`text-xs font-semibold max-w-xl ${isLight ? "text-purple-700" : "text-purple-300"}`}>
+                    Format didukung: {(STUDIO_ALLOWED_EXTS[studioTarget] || []).join(", ")}
                   </p>
                 </div>
               ) : (
-                <div
-                  className={`flex-1 overflow-auto rounded-xl border ${
-                    isLight
-                      ? "bg-white border-slate-200 shadow-xs"
-                      : "bg-[#141720]/90 border-[#252936]"
-                  }`}
-                >
-                  <table className="w-full text-left border-collapse text-sm">
-                    <thead
-                      className={`sticky top-0 border-b uppercase text-xs font-heading font-bold ${
-                        isLight
-                          ? "bg-slate-100 border-slate-200 text-slate-700"
-                          : "bg-[#191d28] border-[#282d3e] text-zinc-300"
-                      }`}
-                    >
-                      <tr>
-                        <th className="py-3 px-4 w-12">#</th>
-                        <th className="py-3 px-4">{t("col_file")}</th>
-                        <th className="py-3 px-4">{t("col_category")}</th>
-                        <th className="py-3 px-4">{t("col_orig_size")}</th>
-                        <th className="py-3 px-4">{t("col_status")}</th>
-                        <th className="py-3 px-4">Output</th>
-                      </tr>
-                    </thead>
-                    <tbody
-                      className={`divide-y ${
-                        isLight ? "divide-slate-100" : "divide-[#1f2330]"
-                      }`}
-                    >
-                      {studioFiles.map((item, idx) => {
-                        const isSel = studioSelectedIdx.includes(idx);
-                        return (
-                          <tr
-                            key={item.path}
-                            onClick={() => setStudioSelectedIdx([idx])}
-                            onDoubleClick={() =>
-                              openInExplorer(
-                                item.output !== "—" ? item.output : item.path,
-                                true
-                              )
-                            }
-                            className={`cursor-pointer transition-colors ${
-                              isSel
-                                ? "bg-purple-500/20 font-semibold"
-                                : isLight
-                                ? "hover:bg-slate-50"
-                                : "hover:bg-white/[0.04]"
-                            }`}
-                          >
-                            <td className="py-2.5 px-4 text-slate-400">{idx + 1}</td>
-                            <td className="py-2.5 px-4 font-medium">
-                              {item.name}
-                            </td>
-                            <td className="py-2.5 px-4 uppercase text-xs text-slate-400">
-                              {item.ext}
-                            </td>
-                            <td className="py-2.5 px-4">{item.size_fmt}</td>
-                            <td className="py-2.5 px-4">
-                              <span
-                                className={`px-2.5 py-0.5 rounded text-xs font-bold ${
-                                  item.ok === true
-                                    ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
-                                    : item.ok === false
-                                    ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30"
-                                    : "bg-slate-500/15 text-slate-600 dark:text-zinc-300"
-                                }`}
+                <div className="flex-1 flex flex-col gap-2.5 min-h-0">
+                  {/* Compact Drop Banner above Converter Table */}
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDragging(true);
+                    }}
+                    onDragLeave={() => setIsDragging(false)}
+                    onDrop={(e) => handleDropFiles(e, true)}
+                    onClick={() => triggerNativeBrowse("files", true)}
+                    className={`py-2 px-4 rounded-xl border border-dashed flex items-center justify-center gap-2.5 cursor-pointer transition-all ${
+                      isLight
+                        ? "border-purple-400/70 bg-purple-50/60 hover:bg-purple-100/70 text-purple-900"
+                        : "border-purple-500/40 hover:border-emerald-400 bg-purple-500/[0.06] hover:bg-purple-500/[0.12] text-purple-200"
+                    }`}
+                  >
+                    <CloudUpload className="w-4 h-4 text-purple-500 shrink-0" />
+                    <span className="text-xs sm:text-sm font-bold">
+                      {t("drop_title")} ({(STUDIO_ALLOWED_EXTS[studioTarget] || []).join(", ")})
+                    </span>
+                  </div>
+
+                  <div
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      if (dragRow?.scope === "studio") return;
+                      if (e.dataTransfer.files?.length > 0) {
+                        handleDropFiles(e, true);
+                      }
+                    }}
+                    className={`flex-1 overflow-auto rounded-xl border ${
+                      isLight
+                        ? "bg-white border-slate-200 shadow-xs"
+                        : "bg-[#141720]/90 border-[#252936]"
+                    }`}
+                  >
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead
+                        className={`sticky top-0 z-10 border-b uppercase text-xs font-heading font-bold ${
+                          isLight
+                            ? "bg-slate-100 border-slate-200 text-slate-700"
+                            : "bg-[#191d28] border-[#282d3e] text-zinc-300"
+                        }`}
+                      >
+                        <tr>
+                          <th className="py-3 px-2 w-8 text-center" title="Seret untuk ubah urutan">
+                            <GripVertical className="w-3.5 h-3.5 mx-auto opacity-40" />
+                          </th>
+                          <th className="py-3 px-3 w-10 text-center">
+                            <input
+                              type="checkbox"
+                              checked={
+                                studioFiles.length > 0 &&
+                                studioSelectedIdx.length === studioFiles.length
+                              }
+                              onChange={() => {
+                                if (studioSelectedIdx.length === studioFiles.length) {
+                                  setStudioSelectedIdx([]);
+                                } else {
+                                  setStudioSelectedIdx(studioFiles.map((_, i) => i));
+                                }
+                              }}
+                              className="w-4 h-4 rounded accent-purple-500 cursor-pointer"
+                            />
+                          </th>
+                          <th className="py-3 px-3 w-10">#</th>
+                          <th className="py-3 px-3">{t("col_file")}</th>
+                          <th className="py-3 px-3">{t("col_category")}</th>
+                          <th className="py-3 px-3">{t("col_orig_size")}</th>
+                          <th className="py-3 px-3">{t("col_status")}</th>
+                          <th className="py-3 px-3">Output</th>
+                        </tr>
+                      </thead>
+                      <tbody
+                        className={`divide-y ${
+                          isLight ? "divide-slate-100" : "divide-[#1f2330]"
+                        }`}
+                      >
+                        {studioFiles.map((item, idx) => {
+                          const isSel = studioSelectedIdx.includes(idx);
+                          const isDropTarget =
+                            dragRow?.scope === "studio" && dragOverIdx === idx;
+                          return (
+                            <tr
+                              key={item.path}
+                              draggable={!studioRunning}
+                              onDragStart={(e) => {
+                                setDragRow({ scope: "studio", index: idx });
+                                e.dataTransfer.effectAllowed = "move";
+                              }}
+                              onDragOver={(e) => {
+                                if (dragRow?.scope === "studio") {
+                                  e.preventDefault();
+                                  setDragOverIdx(idx);
+                                }
+                              }}
+                              onDrop={(e) => {
+                                if (dragRow?.scope === "studio") {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  const from = dragRow.index;
+                                  setDragRow(null);
+                                  setDragOverIdx(null);
+                                  reorderStudioFiles(from, idx);
+                                }
+                              }}
+                              onDragEnd={() => {
+                                setDragRow(null);
+                                setDragOverIdx(null);
+                              }}
+                              onClick={() =>
+                                setStudioSelectedIdx((prev) =>
+                                  prev.includes(idx)
+                                    ? prev.filter((x) => x !== idx)
+                                    : [...prev, idx]
+                                )
+                              }
+                              onDoubleClick={() =>
+                                openInExplorer(
+                                  item.output !== "—" ? item.output : item.path,
+                                  true
+                                )
+                              }
+                              className={`cursor-pointer transition-colors ${
+                                isDropTarget ? "border-t-2 border-purple-500" : ""
+                              } ${
+                                isSel
+                                  ? "bg-purple-500/20 font-semibold"
+                                  : isLight
+                                  ? "hover:bg-slate-50"
+                                  : "hover:bg-white/[0.04]"
+                              }`}
+                            >
+                              <td
+                                className="py-2.5 px-2 text-center cursor-grab active:cursor-grabbing text-slate-400 hover:text-purple-500"
+                                onClick={(e) => e.stopPropagation()}
+                                title="Seret untuk ubah urutan"
                               >
+                                <GripVertical className="w-4 h-4 mx-auto" />
+                              </td>
+                              <td
+                                className="py-2.5 px-3 text-center"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isSel}
+                                  onChange={() =>
+                                    setStudioSelectedIdx((prev) =>
+                                      prev.includes(idx)
+                                        ? prev.filter((x) => x !== idx)
+                                        : [...prev, idx]
+                                    )
+                                  }
+                                  className="w-4 h-4 rounded accent-purple-500 cursor-pointer"
+                                />
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-400">{idx + 1}</td>
+                              <td className="py-2.5 px-3 font-medium">
+                                {item.name}
+                              </td>
+                              <td className="py-2.5 px-3 uppercase text-xs text-slate-400">
+                                {item.ext}
+                              </td>
+                              <td className="py-2.5 px-3">{item.size_fmt}</td>
+                              <td className="py-2.5 px-3">
+                                <span
+                                  className={`px-2.5 py-0.5 rounded text-xs font-bold ${
+                                    item.ok === true
+                                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+                                      : item.ok === false
+                                      ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30"
+                                      : "bg-slate-500/15 text-slate-600 dark:text-zinc-300"
+                                  }`}
+                                >
                                 {item.status}
                               </span>
                             </td>
@@ -1750,6 +2366,7 @@ export default function SawItStudioApp() {
                       })}
                     </tbody>
                   </table>
+                </div>
                 </div>
               )}
             </div>
@@ -1771,7 +2388,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
-                    <InfoLabel label={t("lbl_video_codec")} tip={t("tip_video_codec")} />
+                    <InfoLabel isLight={isLight} label={t("lbl_video_codec")} tip={t("tip_video_codec")} />
                     <select
                       value={settings.video_codec || "hevc"}
                       onChange={(e) => updateSetting({ video_codec: e.target.value })}
@@ -1783,7 +2400,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
-                    <InfoLabel label={t("lbl_video_cq")} tip={t("tip_video_cq")} />
+                    <InfoLabel isLight={isLight} label={t("lbl_video_cq")} tip={t("tip_video_cq")} />
                     <input
                       type="number"
                       min={18}
@@ -1797,7 +2414,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
-                    <InfoLabel label={t("lbl_video_preset")} tip={t("tip_video_preset")} />
+                    <InfoLabel isLight={isLight} label={t("lbl_video_preset")} tip={t("tip_video_preset")} />
                     <select
                       value={settings.video_preset || "balanced"}
                       onChange={(e) => updateSetting({ video_preset: e.target.value })}
@@ -1810,7 +2427,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
-                    <InfoLabel label={t("lbl_video_res")} tip={t("tip_video_res")} />
+                    <InfoLabel isLight={isLight} label={t("lbl_video_res")} tip={t("tip_video_res")} />
                     <select
                       value={settings.video_max_res || "original"}
                       onChange={(e) => updateSetting({ video_max_res: e.target.value })}
@@ -1827,7 +2444,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
-                    <InfoLabel label={t("lbl_video_fps")} tip={t("tip_video_fps")} />
+                    <InfoLabel isLight={isLight} label={t("lbl_video_fps")} tip={t("tip_video_fps")} />
                     <select
                       value={settings.video_max_fps || "original"}
                       onChange={(e) => updateSetting({ video_max_fps: e.target.value })}
@@ -1841,7 +2458,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
-                    <InfoLabel label={t("lbl_video_audio")} tip={t("tip_video_audio")} />
+                    <InfoLabel isLight={isLight} label={t("lbl_video_audio")} tip={t("tip_video_audio")} />
                     <select
                       value={settings.video_audio_mode || "aac_128k"}
                       onChange={(e) =>
@@ -1897,7 +2514,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
-                    <InfoLabel label={t("lbl_photo_mode")} tip={t("tip_photo_mode")} />
+                    <InfoLabel isLight={isLight} label={t("lbl_photo_mode")} tip={t("tip_photo_mode")} />
                     <select
                       value={settings.photo_mode || "quality"}
                       onChange={(e) => updateSetting({ photo_mode: e.target.value })}
@@ -1909,7 +2526,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
-                    <InfoLabel label={t("lbl_photo_quality")} tip={t("tip_photo_quality")} />
+                    <InfoLabel isLight={isLight} label={t("lbl_photo_quality")} tip={t("tip_photo_quality")} />
                     <input
                       type="number"
                       min={1}
@@ -1924,7 +2541,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
-                    <InfoLabel label={t("lbl_photo_min_mb")} tip={t("tip_photo_mode")} />
+                    <InfoLabel isLight={isLight} label={t("lbl_photo_min_mb")} tip={t("tip_photo_mode")} />
                     <input
                       type="number"
                       step={0.1}
@@ -1940,7 +2557,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="grid grid-cols-[160px_1fr] items-center gap-2.5">
-                    <InfoLabel label={t("lbl_photo_max_mb")} tip={t("tip_photo_mode")} />
+                    <InfoLabel isLight={isLight} label={t("lbl_photo_max_mb")} tip={t("tip_photo_mode")} />
                     <input
                       type="number"
                       step={0.1}
@@ -2000,7 +2617,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="grid grid-cols-[165px_1fr] items-center gap-2.5">
-                    <InfoLabel label={t("lbl_pdf_preset")} tip={t("tip_pdf_preset")} />
+                    <InfoLabel isLight={isLight} label={t("lbl_pdf_preset")} tip={t("tip_pdf_preset")} />
                     <select
                       value={settings.pdf_preset || "balanced"}
                       onChange={(e) => updateSetting({ pdf_preset: e.target.value })}
@@ -2013,7 +2630,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="grid grid-cols-[165px_1fr] items-center gap-2.5">
-                    <InfoLabel
+                    <InfoLabel isLight={isLight}
                       label={t("lbl_office_quality")}
                       tip={t("tip_office_quality")}
                     />
@@ -2032,7 +2649,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="grid grid-cols-[165px_1fr] items-center gap-2.5">
-                    <InfoLabel label={t("lbl_audio_bitrate")} tip={t("tip_audio_gif")} />
+                    <InfoLabel isLight={isLight} label={t("lbl_audio_bitrate")} tip={t("tip_audio_gif")} />
                     <input
                       type="number"
                       step={32}
@@ -2049,7 +2666,7 @@ export default function SawItStudioApp() {
                   </div>
 
                   <div className="grid grid-cols-[165px_1fr] items-center gap-2.5">
-                    <InfoLabel label={t("lbl_gif_width")} tip={t("tip_audio_gif")} />
+                    <InfoLabel isLight={isLight} label={t("lbl_gif_width")} tip={t("tip_audio_gif")} />
                     <input
                       type="number"
                       step={80}
@@ -2359,7 +2976,9 @@ export default function SawItStudioApp() {
       {/* ====================================================================
           MODAL 3: BATCH COMPLETION SUMMARY & ABOUT / COMMUNITY SUPPORT
          ==================================================================== */}
-      {(aboutModalOpen || batchState.last_summary) && (
+      {(aboutModalOpen ||
+        (batchState.last_summary &&
+          (batchState.last_summary.done_count ?? 0) > 0)) && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-6">
           <div
             className={`w-full max-w-xl rounded-2xl border shadow-2xl p-6 space-y-4 ${
@@ -2368,22 +2987,117 @@ export default function SawItStudioApp() {
                 : "bg-[#141720] border-zinc-700 text-zinc-100"
             }`}
           >
-            {/* Brand Header with Custom Logo */}
-            <div className="flex items-center gap-3 pb-2">
-              <img
-                src="/logo.png"
-                alt="SawIt Logo"
-                className="w-12 h-12 object-contain drop-shadow"
-              />
-              <div>
-                <h3 className="text-lg font-heading font-extrabold">
-                  SawIt Studio v2.0
-                </h3>
-                <p className="text-xs opacity-75">{t("app_tagline")}</p>
+            {/* Brand Header with Custom Logo & Check for Update Button */}
+            <div className="flex items-center justify-between gap-3 pb-2">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/logo.png"
+                  alt="SawIt Logo"
+                  className="w-12 h-12 object-contain drop-shadow"
+                />
+                <div>
+                  <h3 className="text-lg font-heading font-extrabold">
+                    SawIt Studio v2.0.1-beta
+                  </h3>
+                  <p className="text-xs opacity-75">{t("app_tagline")}</p>
+                </div>
               </div>
+              <button
+                disabled={checkingUpdate || updateProgress?.state === "downloading" || updateProgress?.state === "installing"}
+                onClick={() => checkForUpdates(false)}
+                className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${secBtnCls}`}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-emerald-500 ${checkingUpdate ? "animate-spin" : ""}`} />
+                <span>{checkingUpdate ? "Mengecek..." : "Cek Update"}</span>
+              </button>
             </div>
 
-            {batchState.last_summary && (
+            {/* Update Status & Auto-Updater Card */}
+            {updateInfo && (
+              <div
+                className={`p-3.5 rounded-xl border space-y-2 ${
+                  updateInfo.update_available
+                    ? isLight
+                      ? "bg-sky-50 border-sky-300 text-sky-950"
+                      : "bg-sky-500/10 border-sky-500/40 text-sky-100"
+                    : isLight
+                    ? "bg-slate-50 border-slate-200 text-slate-700"
+                    : "bg-zinc-900/70 border-zinc-800 text-zinc-300"
+                }`}
+              >
+                {updateInfo.ok === false ? (
+                  <p className="text-xs font-medium text-rose-500">
+                    Gagal mengecek pembaruan: {updateInfo.error}
+                  </p>
+                ) : updateInfo.update_available ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-xs font-bold">
+                        🎉 Versi baru tersedia:{" "}
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          v{updateInfo.latest_version}
+                        </span>
+                        {updateInfo.asset_size_fmt ? ` (${updateInfo.asset_size_fmt})` : ""}
+                      </div>
+                      {updateInfo.download_url ? (
+                        <button
+                          disabled={
+                            updateProgress?.state === "downloading" ||
+                            updateProgress?.state === "installing"
+                          }
+                          onClick={applyAutoUpdate}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-extrabold text-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Update Otomatis</span>
+                        </button>
+                      ) : (
+                        <a
+                          href={updateInfo.html_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-white font-bold text-xs flex items-center gap-1 shrink-0"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Unduh Rilis</span>
+                        </a>
+                      )}
+                    </div>
+                    {updateInfo.release_notes && (
+                      <p className="text-[11px] opacity-80 max-h-20 overflow-y-auto whitespace-pre-line border-t border-current/10 pt-1.5">
+                        {updateInfo.release_notes}
+                      </p>
+                    )}
+                    {updateProgress && updateProgress.state !== "idle" && (
+                      <div className="space-y-1 pt-1">
+                        <div className="flex justify-between text-[11px] font-bold">
+                          <span>{updateProgress.message}</span>
+                          <span>
+                            {updateProgress.progress_pct}% ({updateProgress.downloaded_fmt} / {updateProgress.total_fmt})
+                          </span>
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-black/20 overflow-hidden">
+                          <div
+                            className="h-full bg-emerald-500 transition-all duration-200"
+                            style={{ width: `${updateProgress.progress_pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="text-xs font-medium flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <span>
+                      Aplikasi sudah versi terbaru (v{updateInfo.current_version}).
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {batchState.last_summary &&
+              (batchState.last_summary.done_count ?? 0) > 0 && (
               <div className="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40 space-y-1.5">
                 <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-heading font-extrabold text-base">
                   <CheckCircle2 className="w-5 h-5 text-emerald-500" />
